@@ -70,7 +70,7 @@ Falls das Holen aus der Zwischenablage nicht erlaubt ist, den Text einfach ins F
   dann „Antwort zeigen“ tippen und selbst entscheiden: ✓ Richtig oder ✗ Falsch.
 - **B · Schreiben (mit Rechtschreibung):** Die Antwort genau so eintippen, wie sie auf der Karte steht.
   Groß- und Kleinschreibung sind egal, Leerzeichen am Rand auch.
-- **C · Hüpfball mit Auswahl 1, 2, 3:** Drei Antworten stehen links, in der Mitte und rechts.
+- **C · Hüpfball mit Auswahl 1, 2, 3 (Standard):** Drei Antworten stehen links, in der Mitte und rechts.
   Den Hüpfball zur richtigen Antwort springen lassen. Richtig: Der Ball jubelt. Falsch: Der Ball
   rutscht ab und ein Leben geht verloren.
 

@@ -21,7 +21,7 @@
   function defaultState() {
     return {
       cards: SEED.map(([de, en]) => C.makeCard(de, en)),
-      settings: { mode: 'self', direction: 'mix', timer: 0 }
+      settings: { mode: 'choice', direction: 'mix', timer: 0 }
     };
   }
   function load() {
