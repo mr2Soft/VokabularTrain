@@ -111,3 +111,94 @@ test('Auswertung: kann / übt / kann nicht', () => {
   assert.deepEqual(e.unknown.map(x => x.id), ['2']);
   assert.deepEqual(e.practising.map(x => x.id), ['3']);
 });
+
+test('Import: Info-Spalte optional, Semikolons im Info-Feld bleiben erhalten', () => {
+  const r = C.parseLines('Hund;dog;Haustier\nKatze;cat\nHaus;house;Das ist; ein Haus', []);
+  assert.deepEqual(r.added.map(c => [c.de, c.en, c.info]), [
+    ['Hund', 'dog', 'Haustier'], ['Katze', 'cat', ''], ['Haus', 'house', 'Das ist; ein Haus']
+  ]);
+});
+
+test('Import: Unit-Zeile setzt Lektion für die folgenden Zeilen', () => {
+  const text = 'Unit 3: Food\nApple;Apfel\nBread;Brot\nUnit 4\nHouse;Haus';
+  const r = C.parseLines(text, []);
+  assert.deepEqual(r.added.map(c => [c.en, c.lesson]), [['Apfel', '3: Food'], ['Brot', '3: Food'], ['Haus', '4']]);
+});
+
+test('Import: Lektion aus Lektion-Zeile (deutsches Wort)', () => {
+  const r = C.parseLines('Lektion 2\nHund;dog', []);
+  assert.equal(r.added[0].lesson, '2');
+});
+
+test('Import: Schuljahr-Zeile und Standard-Schuljahr aus Optionen', () => {
+  const r = C.parseLines('Hund;dog\nSchuljahr 5\nKatze;cat', [], { year: 7 });
+  assert.deepEqual(r.added.map(c => c.year), [7, 5]);
+  const bad = C.parseLines('Schuljahr 14\nHund;dog', []);
+  assert.equal(bad.errors.length, 1);
+  assert.equal(bad.added[0].year, null);
+});
+
+test('Import: Lektion aus Optionen, Unit-Zeile überschreibt sie', () => {
+  const r = C.parseLines('Hund;dog\nUnit 9\nKatze;cat', [], { lesson: 'Start' });
+  assert.deepEqual(r.added.map(c => c.lesson), ['Start', '9']);
+});
+
+test('Zusammenfassung für die Vorschau', () => {
+  const r = C.parseLines('Schuljahr 5\nUnit 1\nHund;dog\nKatze;cat\nUnit 2\nHaus;house\nApfel;apple', []);
+  const s = C.summarize(r.added);
+  assert.equal(s.count, 4);
+  assert.equal(s.years['Schuljahr 5'], 4);
+  assert.equal(s.lessons['1'], 2);
+  assert.equal(s.lessons['2'], 2);
+  assert.equal(s.noLesson, 0);
+});
+
+test('Export nach Schuljahr und Lektion, Re-Import behält Gruppierung', () => {
+  const cards = [
+    C.makeCard('Hund', 'dog', '1', { year: 5, lesson: '1', info: 'Haustier' }),
+    C.makeCard('Katze', 'cat', '2', { year: 5, lesson: '2' }),
+    C.makeCard('Haus', 'house', '3', { year: 6, lesson: '1' })
+  ];
+  const all = C.formatLines(cards);
+  assert.equal(all, 'Schuljahr 5\nUnit 1\nHund;dog;Haustier\nUnit 2\nKatze;cat\nSchuljahr 6\nUnit 1\nHaus;house');
+  const back = C.parseLines(all, []);
+  assert.deepEqual(back.added.map(c => [c.de, c.year, c.lesson, c.info]), [
+    ['Hund', 5, '1', 'Haustier'], ['Katze', 5, '2', ''], ['Haus', 6, '1', '']
+  ]);
+  assert.equal(C.selectForExport(cards, { type: 'year', value: 5 }).length, 2);
+  assert.deepEqual(C.selectForExport(cards, { type: 'lesson', value: '1' }).map(c => c.de), ['Hund', 'Haus']);
+  assert.equal(C.selectForExport(cards, { type: 'all' }).length, 3);
+});
+
+test('Export setzt Schuljahr und Lektion zurück, wenn Karten sie nicht haben', () => {
+  const cards = [
+    C.makeCard('Hund', 'dog', '1', { year: 5, lesson: '1' }),
+    C.makeCard('Apfel', 'apple', '2')
+  ];
+  const txt = C.formatLines(cards);
+  assert.equal(txt, 'Schuljahr 5\nUnit 1\nHund;dog\nSchuljahr keine\nUnit ohne\nApfel;apple');
+  const back = C.parseLines(txt, []);
+  assert.deepEqual(back.added.map(c => [c.year, c.lesson]), [[5, '1'], [null, '']]);
+});
+
+test('Filter nach Schuljahr und Lektion, inklusive "ohne"', () => {
+  const cards = [
+    C.makeCard('a', 'A', '1', { year: 5, lesson: '1' }),
+    C.makeCard('b', 'B', '2', { year: 6, lesson: '1' }),
+    C.makeCard('c', 'C', '3', { year: 5, lesson: '2' }),
+    C.makeCard('d', 'D', '4')
+  ];
+  const f = (years, lessons) => C.filterCards(cards, { years, lessons }).map(c => c.de).sort();
+  assert.deepEqual(f(['5'], [C.NONE, '1', '2']), ['a', 'c']);
+  assert.deepEqual(f(['5', '6'], ['1']), ['a', 'b']);
+  assert.deepEqual(f([C.NONE], [C.NONE]), ['d']);
+  assert.deepEqual(f([], ['1']), []);
+  assert.deepEqual(C.lessonsOf(cards), ['1', '2']);
+});
+
+test('Übungsmodus bevorzugt Fehler stärker als das Spiel', () => {
+  const hard = { score: -2 }, easy = { score: 2 };
+  const game = C.weight(hard, false) / C.weight(easy, false);
+  const practice = C.weight(hard, true) / C.weight(easy, true);
+  assert.ok(practice > game * 2, 'Übung: ' + practice + ' vs Spiel: ' + game);
+});

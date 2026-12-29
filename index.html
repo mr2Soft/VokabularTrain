@@ -59,6 +59,11 @@
   .opts button { padding:14px 6px; font-size:16px; border:0; border-radius:12px; background:#e0e7ff; cursor:pointer; min-height:70px; }
   .opts button .n { display:block; font-size:12px; color:var(--muted); }
   .hidden { display:none !important; }
+  .sub { font-size:13px; color:var(--muted); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 12px; }
+  .chip { padding:8px 12px; border-radius:20px; border:2px solid #c7d2fe; background:#fff; font-size:15px; color:var(--ink); cursor:pointer; }
+  .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .chip.all { font-weight:700; }
 </style>
 </head>
 <body>
@@ -75,9 +80,14 @@
 <!-- START -->
 <section id="viewStart" class="panel">
   <h2>Los geht's!</h2>
-  <p class="hint" id="startInfo"></p>
+  <label>Schuljahr (zum Abfragen)</label>
+  <div class="chips" id="yearChips"></div>
+  <label>Lektion (zum Abfragen)</label>
+  <div class="chips" id="lessonChips"></div>
+  <p class="hint" id="poolInfo"></p>
   <button class="big" id="btnPlay">▶ Spielen</button>
-  <p class="hint">Eine Runde hat 10 Fragen. Drei verlorene Leben = Game Over.</p>
+  <button class="big secondary" id="btnPractice">📚 Üben (Fehler kommen öfter)</button>
+  <p class="hint">Eine Spielrunde hat 10 Fragen. Drei verlorene Leben = Game Over. Beim Üben gibt es keine Leben, dafür kommen die falschen Wörter öfter.</p>
 </section>
 
 <!-- QUIZ -->
@@ -144,17 +154,38 @@
   <p class="msg hidden" id="addMsg"></p>
   <ul class="list" id="wordList"></ul>
 
-  <h2 style="margin-top:20px">Import / Export</h2>
-  <p class="hint">Format: eine Zeile pro Wort, <b>Deutsch;Englisch</b>. Zum Beispiel:<br><code>Hund;dog</code><br><code>Ich bin müde;I am tired</code></p>
-  <label>Text zum Einfügen oder Anzeigen</label>
-  <textarea id="io" placeholder="Hund;dog&#10;Katze;cat"></textarea>
+  <h2 style="margin-top:20px">Import</h2>
+  <p class="hint">Eine Zeile pro Wort: <b>Deutsch;Englisch</b> oder <b>Deutsch;Englisch;Info</b> (Info optional).<br>
+  Steuerzeilen: <code>Schuljahr 5</code> und <code>Unit 3</code> (Lektion). Gilt für alle Zeilen darunter.<br>
+  <a href="prompts/gemini-buchseiten.md" target="_blank">Gemini-Prompt für Buchseiten</a></p>
+  <label>Schuljahr für Zeilen ohne Steuerzeile</label>
+  <select id="ioYear">
+    <option value="">keine</option>
+  </select>
+  <textarea id="io" placeholder="Schuljahr 5&#10;Unit 1: Family&#10;Mother;Mutter;Mum oder Mom&#10;Father;Vater"></textarea>
   <div class="row">
     <button class="big secondary" id="btnPaste">📋 Aus Zwischenablage holen</button>
-    <button class="big secondary" id="btnImport">⬇️ Importieren</button>
+    <button class="big" id="btnPreview">Prüfen</button>
   </div>
+  <div id="previewBox" class="panel hidden">
+    <p id="previewText" style="margin-top:0"></p>
+    <div class="row">
+      <button class="big good" id="btnOk">✓ OK, aufnehmen</button>
+      <button class="big secondary" id="btnCancel">Abbruch</button>
+    </div>
+  </div>
+
+  <h2 style="margin-top:20px">Export</h2>
+  <label>Was soll in die Zwischenablage?</label>
   <div class="row">
-    <button class="big secondary" id="btnExport">⬆️ Export: in Zwischenablage</button>
+    <select id="exScope">
+      <option value="all">Alle Vokabeln</option>
+      <option value="year">Ein Schuljahr</option>
+      <option value="lesson">Eine Lektion</option>
+    </select>
+    <select id="exValue" class="hidden"></select>
   </div>
+  <button class="big secondary" id="btnExport">⬆️ In Zwischenablage kopieren</button>
   <p class="msg hidden" id="ioMsg"></p>
 </section>
 

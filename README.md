@@ -43,26 +43,51 @@ Gelöscht wird mit dem 🗑-Symbol.
 
 ## Import und Export (WhatsApp-tauglich)
 
-**Format:** eine Zeile pro Wort, Deutsch und Englisch mit einem Semikolon getrennt:
+**Format:** eine Zeile pro Wort: `Deutsch;Englisch` oder `Deutsch;Englisch;Info`. Die Info-Spalte ist optional.
 
 ```
-Hund;dog
-Katze;cat
-Ich bin müde;I am tired
+Schuljahr 6
+Unit 3: Family
+Mutter;Mum oder Mom
+Vater;Dad;Kosename: Daddy
+Schwester;sister
+Unit 4: Food
+Apfel;apple
 ```
 
-- Leere Zeilen werden ignoriert.
-- Zeilen, die mit `#` anfangen, sind Kommentare und werden ignoriert.
+Steuerzeilen:
+- `Schuljahr 1` bis `Schuljahr 13`: gilt für alle Zeilen darunter (alternativ im Import-Feld ein Schuljahr für alles wählen).
+- `Unit xxx` (oder `Lektion xxx`): Lektion, gilt für alle Zeilen darunter. Der Text nach „Unit“ wird als Lektion übernommen, z. B. `Unit 3: Family` → Lektion `3: Family`.
+
+Weitere Regeln:
+- Leere Zeilen werden ignoriert, Zeilen mit `#` am Anfang sind Kommentare.
 - Aufzählungszeichen wie `- ` am Zeilenanfang werden entfernt.
-- Eine Tabulator-Taste statt `;` geht auch.
+- Ein Tabulator statt `;` geht auch.
 - Vokabeln, die schon da sind, werden übersprungen.
-- Fehlerhafte Zeilen (kein `;` oder ein Wort fehlt) werden gemeldet, die anderen werden trotzdem importiert.
+- Fehlerhafte Zeilen werden gemeldet, die anderen werden trotzdem importiert.
 
-**Export:** unter **Wörter** auf **⬆️ Export: in Zwischenablage** tippen. Dann in WhatsApp einfügen und abschicken.
+**Import:**
+1. Text aus WhatsApp kopieren, in der App unter **Wörter** → **📋 Aus Zwischenablage holen** tippen (oder den Text ins Feld einfügen). Falls das nicht erlaubt ist, lange ins Feld drücken und „Einfügen“ wählen.
+2. Optional oben ein Schuljahr wählen, falls die Liste keine `Schuljahr`-Zeile hat.
+3. **Prüfen** tippen. Die App zeigt, wie viele Vokabeln gefunden wurden, nach Schuljahr und Lektion sortiert.
+4. **OK, aufnehmen** speichert sie, **Abbruch** verwirft alles.
 
-**Import:** den Text aus WhatsApp lang drücken, kopieren, in der App unter **Wörter** auf
-**📋 Aus Zwischenablage holen** tippen (oder den Text ins Feld einfügen) und dann **⬇️ Importieren** tippen.
-Falls das Holen aus der Zwischenablage nicht erlaubt ist, den Text einfach ins Feld einfügen.
+**Export:** unter **Wörter** wählen, was exportiert werden soll: alle Vokabeln, ein Schuljahr oder eine Lektion. Dann **In Zwischenablage kopieren**. Der Text hat dieselben Steuerzeilen und lässt sich direkt wieder importieren.
+
+**Vokabeln von Buchseiten mit Gemini:** Der fertige Prompt steht in [`prompts/gemini-buchseiten.md`](prompts/gemini-buchseiten.md). Er erzeugt genau dieses Format.
+
+## Auswahl vor dem Spiel: Schuljahr und Lektion
+
+Auf der Startseite kann man auswählen, welche Vokabeln abgefragt werden:
+- **Schuljahr:** ein oder mehrere Schuljahre antippen, **Alle** wählt alle aus. „ohne“ sind Vokabeln ohne Schuljahr.
+- **Lektion:** mehrere Lektionen antippen, **Alle** wählt alle aus.
+
+Die Auswahl wird gemerkt. Beim nächsten Öffnen ist sie wieder so eingestellt. Neue Lektionen werden automatisch mit ausgewählt.
+
+## Spielen oder Üben
+
+- **▶ Spielen:** Eine Runde mit 3 Leben. Die Vokabeln werden je nach Stärke abgefragt.
+- **📚 Üben:** Keine Leben. Vokabeln, die falsch waren, kommen deutlich öfter, damit sie sich festigen. Nutze das für eine Lektion vor der Klassenarbeit.
 
 ## Die Spielmodi (unter ⚙️ Einstellungen)
 

@@ -24,15 +24,22 @@
       settings: { mode: 'choice', direction: 'mix', timer: 0 }
     };
   }
+  function allFilter() {
+    const years = []; for (let y = C.YEAR_MIN; y <= C.YEAR_MAX; y++) years.push(String(y));
+    years.push(C.NONE);
+    const lessons = C.lessonsOf(state ? state.cards : []).concat([C.NONE]);
+    return { years, lessons, seenLessons: lessons.slice() };
+  }
   function load() {
+    let s = null;
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) {
-        const s = JSON.parse(raw);
-        if (s && Array.isArray(s.cards)) return s;
-      }
-    } catch (e) { /* kaputte Daten -> Neustart mit Startvokabeln */ }
-    return defaultState();
+      if (raw) s = JSON.parse(raw);
+    } catch (e) { s = null; /* kaputte Daten -> Neustart mit Startvokabeln */ }
+    if (!s || !Array.isArray(s.cards)) return defaultState();
+    s.settings = Object.assign({ mode: 'choice', direction: 'mix', timer: 0 }, s.settings || {});
+    if (!s.settings.filter) s.settings.filter = null;   // null = alle, wird beim Start gesetzt
+    return s;
   }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* Speicher voll/gesperrt */ }
@@ -45,36 +52,104 @@
     window.scrollTo(0, 0);
   }
 
-  // ---------- Start ----------
+  // ---------- Start: Auswahl Schuljahr und Lektion ----------
+  function currentFilter() {
+    // Vorherige Auswahl merken. Ohne Merkung: alles.
+    if (!state.settings.filter) state.settings.filter = allFilter();
+    const f = state.settings.filter;
+    // Lektionen, die noch nie angezeigt wurden, werden direkt mit ausgewählt.
+    // Abgewählte bleiben abgewählt, weil sie schon "gesehen" sind.
+    const lessons = C.lessonsOf(state.cards).concat([C.NONE]);
+    f.seenLessons = f.seenLessons || [];
+    lessons.forEach(l => {
+      if (!f.seenLessons.includes(l)) { f.seenLessons.push(l); f.lessons.push(l); }
+    });
+    f.lessons = f.lessons.filter(l => lessons.includes(l));
+    return f;
+  }
+
+  function renderChips() {
+    const f = currentFilter();
+    const yearsAll = []; for (let y = C.YEAR_MIN; y <= C.YEAR_MAX; y++) yearsAll.push(String(y));
+    yearsAll.push(C.NONE);
+    const lessonsAll = C.lessonsOf(state.cards).concat([C.NONE]);
+
+    function chips(container, values, selected, labelOf, key) {
+      container.innerHTML = '';
+      const allOn = values.every(v => selected.includes(v));
+      const allBtn = document.createElement('button');
+      allBtn.className = 'chip all' + (allOn ? ' on' : '');
+      allBtn.textContent = allOn ? 'Alle ✓' : 'Alle';
+      allBtn.onclick = () => {
+        const cur = currentFilter()[key];
+        const everything = values.every(v => cur.includes(v));
+        currentFilter()[key] = everything ? [] : values.slice();
+        save(); renderStart();
+      };
+      container.appendChild(allBtn);
+      values.forEach(v => {
+        const b = document.createElement('button');
+        const on = selected.includes(v);
+        b.className = 'chip' + (on ? ' on' : '');
+        b.textContent = labelOf(v);
+        b.onclick = () => {
+          const cur = currentFilter()[key];
+          currentFilter()[key] = cur.includes(v) ? cur.filter(x => x !== v) : cur.concat([v]);
+          save(); renderStart();
+        };
+        container.appendChild(b);
+      });
+    }
+    chips($('yearChips'), yearsAll, f.years,
+      v => v === C.NONE ? 'ohne' : v, 'years');
+    chips($('lessonChips'), lessonsAll, f.lessons,
+      v => v === C.NONE ? 'ohne' : v, 'lessons');
+  }
+
+  function poolCount() {
+    return C.filterCards(state.cards, currentFilter()).length;
+  }
+
   function renderStart() {
     const n = state.cards.length;
-    $('startInfo').textContent = n === 0
-      ? 'Noch keine Vokabeln. Bitte zuerst unter "Wörter" welche eintragen.'
-      : n + ' Vokabeln gespeichert.';
-    $('btnPlay').disabled = n === 0;
+    const pool = poolCount();
+    if (n === 0) {
+      $('poolInfo').textContent = 'Noch keine Vokabeln. Bitte zuerst unter "Wörter" welche eintragen.';
+    } else {
+      $('poolInfo').textContent = pool + ' von ' + n + ' Vokabeln in dieser Auswahl.';
+    }
+    renderChips();
+    $('btnPlay').disabled = pool === 0;
+    $('btnPractice').disabled = pool === 0;
+  }
+
+  function isOver() {
+    return session.asked >= C.ROUND_LENGTH || (!session.practice && session.lives <= 0);
   }
 
   // ---------- Runde ----------
-  function startRound() {
-    if (state.cards.length === 0) return;
-    if (state.settings.mode === 'choice' && state.cards.length < 3) {
-      alert('Für den Auswahlmodus braucht es mindestens 3 Vokabeln.');
+  function startRound(practice) {
+    const pool = C.filterCards(state.cards, currentFilter());
+    if (pool.length === 0) return;
+    if (state.settings.mode === 'choice' && pool.length < 3) {
+      alert('Für den Auswahlmodus braucht es in dieser Auswahl mindestens 3 Vokabeln.');
       return;
     }
-    session = { lives: C.LIVES, asked: 0, results: [], current: null, locked: false, lastId: null };
+    save();
+    session = { practice: !!practice, pool, lives: C.LIVES, asked: 0, results: [], current: null, locked: false, lastId: null };
     show('viewQuiz');
     nextQuestion();
   }
 
   function nextQuestion() {
     clearTimer();
-    if (session.lives <= 0 || session.asked >= C.ROUND_LENGTH) return finishRound();
-    const card = C.pickCard(state.cards, Math.random, session.lastId);
+    if (isOver()) return finishRound();
+    const card = C.pickCard(session.pool, Math.random, session.lastId, session.practice);
     const dir = C.pickDirection(state.settings.direction);
     const q = C.questionFor(card, dir);
     let options = null;
     if (state.settings.mode === 'choice') {
-      options = C.pickOptions(state.cards, card, dir);
+      options = C.pickOptions(session.pool, card, dir);
       if (!options) return nextQuestion(); // sollte nicht passieren, sicherheitshalber
     }
     session.current = { card, dir, q, options };
@@ -115,7 +190,8 @@
   }
 
   function renderLives() {
-    $('lives').textContent = '❤️'.repeat(session.lives) + '🤍'.repeat(C.LIVES - session.lives);
+    if (session.practice) { $('lives').textContent = '📚 Üben'; return; }
+    $('lives').textContent = '❤️'.repeat(Math.max(0, session.lives)) + '🤍'.repeat(C.LIVES - Math.max(0, session.lives));
   }
 
   // Timer (nur wenn eingestellt)
@@ -153,7 +229,7 @@
     C.applyAnswer(card, correct);
     save();
     session.results.push({ id: card.id, de: card.de, en: card.en, correct });
-    if (!correct) session.lives--;
+    if (!correct && !session.practice) session.lives--;
 
     const ball = $('ball');
     if (options) {
@@ -179,7 +255,7 @@
       }
       renderLives();
       const delay = correct ? 1100 : 1800;
-      if (session.lives <= 0 || session.asked >= C.ROUND_LENGTH) {
+      if (isOver()) {
         $('btnNext').textContent = 'Weiter zur Auswertung';
       } else {
         $('btnNext').textContent = 'Weiter';
@@ -206,8 +282,8 @@
     clearTimer();
     const right = session.results.filter(r => r.correct).length;
     const total = session.results.length;
-    const gameOver = session.lives <= 0;
-    $('resultTitle').textContent = gameOver ? '😵 Game Over' : '🏁 Geschafft!';
+    const gameOver = !session.practice && session.lives <= 0;
+    $('resultTitle').textContent = session.practice ? '📚 Übungsrunde geschafft!' : (gameOver ? '😵 Game Over' : '🏁 Geschafft!');
     $('resultRound').textContent = 'Diese Runde: ' + right + ' von ' + total + ' richtig.';
     const ev = C.evaluate(state.cards);
     fillList('listKnown', ev.known);
@@ -241,8 +317,15 @@
     }
     state.cards.slice().sort((a, b) => a.de.localeCompare(b.de, 'de')).forEach(c => {
       const li = document.createElement('li');
-      const span = document.createElement('span');
-      span.textContent = c.de + ' = ' + c.en;
+      const box = document.createElement('span');
+      box.textContent = c.de + ' = ' + c.en;
+      const meta = [c.year ? 'Schuljahr ' + c.year : '', c.lesson ? 'Lektion ' + c.lesson : '', c.info].filter(Boolean).join(' · ');
+      if (meta) {
+        const sub = document.createElement('div');
+        sub.className = 'sub';
+        sub.textContent = meta;
+        box.appendChild(sub);
+      }
       const del = document.createElement('button');
       del.textContent = '🗑';
       del.title = 'Löschen';
@@ -251,7 +334,7 @@
         state.cards = state.cards.filter(x => x.id !== c.id);
         save(); renderWords();
       });
-      li.appendChild(span); li.appendChild(del);
+      li.appendChild(box); li.appendChild(del);
       ul.appendChild(li);
     });
   }
@@ -274,19 +357,51 @@
     renderWords();
   }
 
-  function importText(text) {
-    const r = C.parseLines(text, state.cards);
-    r.added.forEach(c => state.cards.push(c));
+  // Vorschau vor dem Speichern: erst zählen, dann OK oder Abbruch.
+  let pending = null;
+
+  function previewImport() {
+    const text = $('io').value;
+    if (!C.normalize(text)) return flash('ioMsg', 'Kein Text zum Importieren.', true);
+    const year = Number($('ioYear').value) || null;
+    const r = C.parseLines(text, state.cards, { year });
+    pending = r;
+    const sum = C.summarize(r.added);
+    const lines = [];
+    if (!r.added.length) {
+      lines.push('Keine neuen Vokabeln gefunden.');
+    } else {
+      lines.push('Gefunden: ' + sum.count + ' Vokabel' + (sum.count === 1 ? '' : 'n') + '.');
+      lines.push(Object.entries(sum.years).map(([k, v]) => k + ': ' + v).join(', '));
+      const ls = Object.entries(sum.lessons).map(([k, v]) => 'Lektion ' + k + ': ' + v);
+      if (ls.length) lines.push(ls.join(', ') + (sum.noLesson ? ', ohne Lektion: ' + sum.noLesson : ''));
+    }
+    if (r.duplicates) lines.push(r.duplicates + ' schon vorhanden (werden übersprungen).');
+    if (r.errors.length) {
+      lines.push(r.errors.length + ' Zeile(n) nicht lesbar: ' +
+        r.errors.slice(0, 5).map(e => 'Zeile ' + e.line + ' (' + e.reason + ')').join('; ') + '.');
+    }
+    $('previewText').textContent = lines.join('\n');
+    $('previewText').style.whiteSpace = 'pre-line';
+    $('btnOk').classList.toggle('hidden', !r.added.length);
+    $('previewBox').classList.remove('hidden');
+    $('ioMsg').classList.add('hidden');
+  }
+
+  function confirmImport() {
+    if (!pending || !pending.added.length) return;
+    const n = pending.added.length;
+    pending.added.forEach(c => state.cards.push(c));
+    pending = null;
     save();
     renderWords();
-    let msg = r.added.length + ' Vokabel(n) importiert.';
-    if (r.duplicates) msg += ' ' + r.duplicates + ' schon vorhanden (übersprungen).';
-    if (r.errors.length) {
-      msg += ' ' + r.errors.length + ' Zeile(n) nicht lesbar: ' +
-        r.errors.slice(0, 5).map(e => 'Zeile ' + e.line + ' (' + e.reason + ')').join('; ') + '.';
-    }
-    if (!r.added.length && !r.duplicates && !r.errors.length) msg = 'Nichts zum Importieren gefunden.';
-    flash('ioMsg', msg, r.errors.length > 0 && !r.added.length);
+    closePreview();
+    flash('ioMsg', '✓ ' + n + ' Vokabel' + (n === 1 ? '' : 'n') + ' gespeichert.');
+  }
+
+  function closePreview() {
+    pending = null;
+    $('previewBox').classList.add('hidden');
   }
 
   async function copyText(text) {
@@ -300,6 +415,41 @@
     }
   }
 
+  function fillYearSelect(sel, withNone) {
+    sel.innerHTML = '';
+    if (withNone) sel.add(new Option('keine', ''));
+    for (let y = C.YEAR_MIN; y <= C.YEAR_MAX; y++) sel.add(new Option('Schuljahr ' + y, String(y)));
+  }
+
+  function refreshExportValues() {
+    const scope = $('exScope').value;
+    const sel = $('exValue');
+    sel.innerHTML = '';
+    if (scope === 'all') { sel.classList.add('hidden'); return; }
+    sel.classList.remove('hidden');
+    if (scope === 'year') {
+      fillYearSelect(sel, false);
+    } else {
+      const lessons = [...new Set(state.cards.map(c => c.lesson).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
+      if (!lessons.length) sel.add(new Option('(keine Lektionen)', ''));
+      lessons.forEach(l => sel.add(new Option('Lektion ' + l, l)));
+    }
+  }
+
+  function exportText() {
+    const scope = { type: $('exScope').value, value: $('exValue').value };
+    const cards = C.selectForExport(state.cards, scope);
+    if (!cards.length) return flash('ioMsg', 'Nichts zum Exportieren in dieser Auswahl.', true);
+    const txt = C.formatLines(cards);
+    $('io').value = txt;
+    copyText(txt).then(ok => {
+      flash('ioMsg', ok
+        ? '✓ ' + cards.length + ' Vokabel' + (cards.length === 1 ? '' : 'n') + ' in der Zwischenablage. Jetzt z.B. in WhatsApp einfügen.'
+        : 'Kopieren geht nicht automatisch. Text im Feld markieren und kopieren.', !ok);
+    });
+  }
+
   // ---------- Einstellungen ----------
   function renderSettings() {
     $('setMode').value = state.settings.mode;
@@ -311,7 +461,8 @@
   $('navStart').onclick = () => { renderStart(); show('viewStart'); };
   $('navWords').onclick = () => { renderWords(); $('ioMsg').classList.add('hidden'); show('viewWords'); };
   $('navSettings').onclick = () => { renderSettings(); show('viewSettings'); };
-  $('btnPlay').onclick = startRound;
+  $('btnPlay').onclick = () => startRound(false);
+  $('btnPractice').onclick = () => startRound(true);
   $('btnAgain').onclick = () => { renderStart(); show('viewStart'); };
 
   $('btnReveal').onclick = () => {
@@ -335,7 +486,7 @@
     });
   });
   $('btnNext').onclick = () => {
-    if (session.lives <= 0 || session.asked >= C.ROUND_LENGTH) return finishRound();
+    if (isOver()) return finishRound();
     goNext();
   };
 
@@ -352,19 +503,12 @@
       flash('ioMsg', 'Zugriff auf Zwischenablage nicht erlaubt. Bitte den Text lange ins Feld drücken und "Einfügen" wählen, dann Importieren.', true);
     }
   };
-  $('btnImport').onclick = () => {
-    const t = $('io').value;
-    if (!C.normalize(t)) return flash('ioMsg', 'Kein Text zum Importieren.', true);
-    importText(t);
-  };
-  $('btnExport').onclick = async () => {
-    if (!state.cards.length) return flash('ioMsg', 'Keine Vokabeln zum Exportieren.', true);
-    const txt = C.formatLines(state.cards);
-    $('io').value = txt;
-    const ok = await copyText(txt);
-    flash('ioMsg', ok ? '✓ ' + state.cards.length + ' Vokabeln in der Zwischenablage. Jetzt z.B. in WhatsApp einfügen.'
-                       : 'Kopieren geht nicht automatisch. Text im Feld markieren und kopieren.', !ok);
-  };
+  $('btnPreview').onclick = previewImport;
+  $('btnOk').onclick = confirmImport;
+  $('btnCancel').onclick = () => { closePreview(); flash('ioMsg', 'Import abgebrochen. Nichts gespeichert.'); };
+  $('io').addEventListener('input', closePreview);
+  $('exScope').addEventListener('change', refreshExportValues);
+  $('btnExport').onclick = exportText;
 
   $('btnSaveSettings').onclick = () => {
     state.settings.mode = $('setMode').value;
@@ -384,6 +528,8 @@
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 
+  fillYearSelect($('ioYear'), true);
+  refreshExportValues();
   save();
   renderStart();
   show('viewStart');
