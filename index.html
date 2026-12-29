@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#4f46e5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Vokabel-Hüpfball</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root { --bg:#eef2ff; --card:#fff; --ink:#1e1b4b; --accent:#4f46e5; --good:#16a34a; --bad:#dc2626; --muted:#6b7280; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); min-height:100vh; }
+  header { background:var(--accent); color:#fff; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; }
+  header h1 { font-size:20px; margin:0; }
+  header nav button { background:transparent; color:#fff; border:1px solid #fff8; border-radius:8px; padding:6px 10px; margin-left:6px; font-size:14px; }
+  main { max-width:560px; margin:0 auto; padding:16px; }
+  .panel { background:var(--card); border-radius:16px; padding:16px; margin-bottom:16px; box-shadow:0 2px 8px #0001; }
+  h2 { font-size:18px; margin:4px 0 12px; }
+  button.big { display:block; width:100%; padding:14px; font-size:18px; border:0; border-radius:12px; background:var(--accent); color:#fff; margin:8px 0; cursor:pointer; }
+  button.big.secondary { background:#e0e7ff; color:var(--ink); }
+  button.big.good { background:var(--good); }
+  button.big.bad { background:var(--bad); }
+  button.big:disabled { opacity:.5; }
+  input[type=text], textarea, select { width:100%; padding:12px; font-size:17px; border:2px solid #c7d2fe; border-radius:10px; margin:4px 0 10px; font-family:inherit; }
+  textarea { min-height:120px; font-family:ui-monospace, monospace; font-size:15px; }
+  label { font-size:14px; color:var(--muted); display:block; }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  .hint { color:var(--muted); font-size:14px; }
+  .msg { padding:10px; border-radius:10px; background:#f0fdf4; margin:8px 0; font-size:15px; }
+  .msg.err { background:#fef2f2; }
+  .list { list-style:none; padding:0; margin:0; }
+  .list li { display:flex; justify-content:space-between; align-items:center; padding:8px 4px; border-bottom:1px solid #eee; font-size:16px; }
+  .list li button { background:none; border:0; color:var(--bad); font-size:18px; cursor:pointer; }
+  .lives { font-size:24px; letter-spacing:4px; }
+  .stats { display:flex; justify-content:space-between; font-size:15px; color:var(--muted); }
+
+  /* Hüpfball-Strecke */
+  #track { position:relative; height:150px; background:linear-gradient(#bae6fd,#e0f2fe); border-radius:16px; overflow:hidden; margin:10px 0; }
+  #track .ground { position:absolute; bottom:0; left:0; right:0; height:34px; background:#86efac; }
+  #track .lane { position:absolute; bottom:34px; width:2px; height:20px; background:#15803d55; }
+  #ball { position:absolute; bottom:40px; width:52px; height:52px; margin-left:-26px; border-radius:50%;
+          background:radial-gradient(circle at 35% 30%, #fde68a, #f59e0b 60%, #b45309); box-shadow:inset -4px -6px 0 #0002;
+          transition:left .45s ease; font-size:24px; line-height:52px; text-align:center; }
+  #ball.hop { animation:hop .5s ease; }
+  #ball.happy { animation:happy .9s ease; }
+  #ball.sad { animation:sad .8s ease; }
+  @keyframes hop { 0%{bottom:40px} 50%{bottom:110px} 100%{bottom:40px} }
+  @keyframes happy { 0%{transform:scale(1)} 25%{transform:translateY(-60px) rotate(-20deg) scale(1.15)} 50%{transform:translateY(0) rotate(20deg)} 75%{transform:translateY(-30px) rotate(-10deg)} 100%{transform:none} }
+  @keyframes sad { 0%{transform:none} 20%{transform:translateX(-8px)} 40%{transform:translateX(8px)} 60%{transform:translateX(-6px)} 80%{transform:translateY(40px) scale(.9)} 100%{transform:translateY(0)} }
+  #timerBar { height:8px; background:#c7d2fe; border-radius:4px; overflow:hidden; margin-bottom:8px; }
+  #timerBar > div { height:100%; width:100%; background:var(--accent); }
+  #prompt { font-size:32px; font-weight:700; text-align:center; margin:14px 0 6px; word-break:break-word; }
+  #direction { text-align:center; color:var(--muted); font-size:14px; }
+  #feedback { min-height:28px; text-align:center; font-size:18px; font-weight:600; margin:8px 0; }
+  .opts { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+  .opts button { padding:14px 6px; font-size:16px; border:0; border-radius:12px; background:#e0e7ff; cursor:pointer; min-height:70px; }
+  .opts button .n { display:block; font-size:12px; color:var(--muted); }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏀 Vokabel-Hüpfball</h1>
+  <nav>
+    <button id="navStart">Start</button>
+    <button id="navWords">Wörter</button>
+    <button id="navSettings">⚙️</button>
+  </nav>
+</header>
+<main>
+
+<!-- START -->
+<section id="viewStart" class="panel">
+  <h2>Los geht's!</h2>
+  <p class="hint" id="startInfo"></p>
+  <button class="big" id="btnPlay">▶ Spielen</button>
+  <p class="hint">Eine Runde hat 10 Fragen. Drei verlorene Leben = Game Over.</p>
+</section>
+
+<!-- QUIZ -->
+<section id="viewQuiz" class="panel hidden">
+  <div class="stats"><span id="qCount"></span><span class="lives" id="lives"></span></div>
+  <div id="track">
+    <div class="ground"></div>
+    <div class="lane" style="left:16.6%"></div>
+    <div class="lane" style="left:50%"></div>
+    <div class="lane" style="left:83.3%"></div>
+    <div id="ball">🏀</div>
+  </div>
+  <div id="timerBar" class="hidden"><div id="timerFill"></div></div>
+  <div id="direction"></div>
+  <div id="prompt"></div>
+
+  <div id="areaSelf" class="hidden">
+    <button class="big secondary" id="btnReveal">Antwort zeigen</button>
+    <div id="revealed" class="hidden" style="text-align:center;font-size:22px;margin:8px 0"></div>
+    <div class="row hidden" id="selfJudge">
+      <button class="big good" id="btnRight">✓ Richtig</button>
+      <button class="big bad" id="btnWrong">✗ Falsch</button>
+    </div>
+  </div>
+
+  <div id="areaType" class="hidden">
+    <input type="text" id="typeInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Schreib die Antwort hier">
+    <button class="big" id="btnCheck">Prüfen</button>
+  </div>
+
+  <div id="areaChoice" class="hidden">
+    <div class="opts">
+      <button data-i="0"><span class="n">1 · links</span><span class="t"></span></button>
+      <button data-i="1"><span class="n">2 · mitte</span><span class="t"></span></button>
+      <button data-i="2"><span class="n">3 · rechts</span><span class="t"></span></button>
+    </div>
+  </div>
+
+  <div id="feedback"></div>
+  <button class="big secondary hidden" id="btnNext">Weiter</button>
+</section>
+
+<!-- ERGEBNIS -->
+<section id="viewResult" class="panel hidden">
+  <h2 id="resultTitle">Ergebnis</h2>
+  <p id="resultRound"></p>
+  <h2>🌟 Kann ich</h2>
+  <ul class="list" id="listKnown"></ul>
+  <h2>💪 Noch üben</h2>
+  <ul class="list" id="listUnknown"></ul>
+  <h2>🌱 Übe ich gerade</h2>
+  <ul class="list" id="listPractising"></ul>
+  <button class="big" id="btnAgain">Nochmal spielen</button>
+</section>
+
+<!-- WÖRTER -->
+<section id="viewWords" class="panel hidden">
+  <h2>Vokabeln</h2>
+  <div class="row">
+    <div><label>Deutsch</label><input type="text" id="addDe" autocomplete="off"></div>
+    <div><label>Englisch</label><input type="text" id="addEn" autocomplete="off"></div>
+  </div>
+  <button class="big" id="btnAdd">+ Hinzufügen</button>
+  <p class="msg hidden" id="addMsg"></p>
+  <ul class="list" id="wordList"></ul>
+
+  <h2 style="margin-top:20px">Import / Export</h2>
+  <p class="hint">Format: eine Zeile pro Wort, <b>Deutsch;Englisch</b>. Zum Beispiel:<br><code>Hund;dog</code><br><code>Ich bin müde;I am tired</code></p>
+  <label>Text zum Einfügen oder Anzeigen</label>
+  <textarea id="io" placeholder="Hund;dog&#10;Katze;cat"></textarea>
+  <div class="row">
+    <button class="big secondary" id="btnPaste">📋 Aus Zwischenablage holen</button>
+    <button class="big secondary" id="btnImport">⬇️ Importieren</button>
+  </div>
+  <div class="row">
+    <button class="big secondary" id="btnExport">⬆️ Export: in Zwischenablage</button>
+  </div>
+  <p class="msg hidden" id="ioMsg"></p>
+</section>
+
+<!-- EINSTELLUNGEN -->
+<section id="viewSettings" class="panel hidden">
+  <h2>Einstellungen</h2>
+  <label>Spielmodus</label>
+  <select id="setMode">
+    <option value="self">A · Selbst prüfen (ohne Rechtschreibung)</option>
+    <option value="type">B · Schreiben (mit Rechtschreibung)</option>
+    <option value="choice">C · Hüpfball mit Auswahl 1, 2, 3</option>
+  </select>
+  <label>Richtung</label>
+  <select id="setDir">
+    <option value="de-en">Deutsch → Englisch</option>
+    <option value="en-de">Englisch → Deutsch</option>
+    <option value="mix">Gemischt</option>
+  </select>
+  <label>Zeit pro Frage</label>
+  <select id="setTimer">
+    <option value="0">Keine Zeit</option>
+    <option value="5">5 Sekunden (Speed)</option>
+    <option value="10">10 Sekunden</option>
+  </select>
+  <button class="big" id="btnSaveSettings">Speichern</button>
+  <button class="big bad" id="btnReset">Fortschritt zurücksetzen</button>
+  <p class="hint">Alle Daten werden nur auf diesem Gerät gespeichert.</p>
+</section>
+
+</main>
+<script src="js/core.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

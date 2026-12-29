@@ -1,0 +1,9 @@
+{
+  "name": "vokabeltrainer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kleiner Englisch-Vokabeltrainer (Web-App, Android-tauglich)",
+  "scripts": {
+    "test": "node --test tests/core.test.js"
+  }
+}
