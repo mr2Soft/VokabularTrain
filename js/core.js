@@ -296,6 +296,15 @@
     return { added, updated, errors: incoming.errors };
   }
 
+  /**
+   * Leichte Karten für Klausuren der Einsteiger: englische Antwort kurz (höchstens 2 Wörter),
+   * keine Alternativen mit Komma, Schrägstrich, Klammer oder Auslassung.
+   */
+  function isEasyCard(c) {
+    const words = c.en.split(' ').filter(Boolean).length;
+    return words <= 2 && !/[,\/()]|\.\.\./.test(c.en) && !/[,\/]/.test(c.de);
+  }
+
   /** Fester Zufallsgenerator (mulberry32): gleicher Seed = gleiche Klausur. */
   function seededRng(seed) {
     let a = seed | 0;
@@ -446,7 +455,7 @@
     const pool = shuffle(cards, r);
     for (let i = 0; i < count; i++) {
       const card = pool[i % pool.length];
-      const dir = r() < 0.5 ? 'de-en' : 'en-de';
+      const dir = o.direction || (r() < 0.5 ? 'de-en' : 'en-de');
       const q = questionFor(card, dir);
       let type = types[Math.floor(r() * types.length)];
 
@@ -486,9 +495,9 @@
   }
 
   function examQuestionText(q) {
-    const target = q.dir === 'de-en' ? 'Englisch' : 'Deutsch';
+    const target = q.dir === 'de-en' ? 'Englische' : 'Deutsche';
     if (q.type === 'write') return 'Übersetze ins ' + target + ': „' + q.prompt + '“';
-    if (q.type === 'choice') return 'Was heißt „' + q.prompt + '“ auf ' + target + '?';
+    if (q.type === 'choice') return 'Was heißt „' + q.prompt + '“ auf ' + (q.dir === 'de-en' ? 'Englisch' : 'Deutsch') + '?';
     return 'Stimmt das? „' + q.prompt + '“ = „' + q.shown + '“';
   }
 
@@ -529,7 +538,7 @@
     normalize, makeCard, applyAnswer, weight, pickCard, pickDirection,
     questionFor, checkSpelling, pickOptions, parseLines, formatLines, evaluate, shuffle,
     summarize, selectForExport, filterCards, lessonsOf, NONE, YEAR_MIN, YEAR_MAX,
-    mergeBundle, seededRng, recordAnswer, dayKey, weekKey, fmtDay, report, escHtml, reportTableHtml, renderReportHtml,
+    mergeBundle, seededRng, isEasyCard, recordAnswer, dayKey, weekKey, fmtDay, report, escHtml, reportTableHtml, renderReportHtml,
     QTYPES, buildExam, gradeExam, examQuestionText, renderExamHtml
   };
 });

@@ -535,7 +535,7 @@
     const B = window.VocabBundles;
     if (!B || !B.exams) return;
     B.exams.forEach(ex => {
-      const pool = state.cards.filter(c => ex.lessons.includes(c.lesson));
+      const pool = state.cards.filter(c => ex.lessons.includes(c.lesson) && C.isEasyCard(c));
       const b = document.createElement('button');
       b.className = 'big secondary';
       b.textContent = ex.title;
@@ -546,9 +546,11 @@
   }
 
   function startPresetExam(ex) {
-    const pool = state.cards.filter(c => ex.lessons.includes(c.lesson));
-    // Vorgegebene Klausuren: nur Eintippen, Lösung wird selbst verglichen.
-    const questions = C.buildExam(pool, { count: 20, types: ['write'], rng: C.seededRng(100 + ex.n) });
+    const pool = state.cards.filter(c => ex.lessons.includes(c.lesson) && C.isEasyCard(c));
+    // Vorgegebene Klausuren für Einsteiger: 10 Fragen, nur Eintippen, Deutsch -> Englisch, kurze Wörter.
+    const questions = C.buildExam(pool, {
+      count: 10, types: ['write'], direction: 'de-en', rng: C.seededRng(100 + ex.n)
+    });
     exam = { questions, responses: questions.map(() => null), graded: false, title: ex.title };
     renderExam();
     $('examBox').classList.remove('hidden');
