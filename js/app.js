@@ -547,7 +547,8 @@
 
   function startPresetExam(ex) {
     const pool = state.cards.filter(c => ex.lessons.includes(c.lesson));
-    const questions = C.buildExam(pool, { count: 20, rng: C.seededRng(100 + ex.n) });
+    // Vorgegebene Klausuren: nur Eintippen, Lösung wird selbst verglichen.
+    const questions = C.buildExam(pool, { count: 20, types: ['write'], rng: C.seededRng(100 + ex.n) });
     exam = { questions, responses: questions.map(() => null), graded: false, title: ex.title };
     renderExam();
     $('examBox').classList.remove('hidden');
@@ -630,11 +631,6 @@
     window.scrollTo(0, 0);
   }
 
-  function printExam() {
-    if (!exam) return;
-    openHtml(C.renderExamHtml(exam.questions, { title: exam.title || 'Vokabelklausur' }));
-  }
-
   // ---------- Verdrahtung ----------
   $('navStart').onclick = () => { renderStart(); show('viewStart'); };
   $('navReport').onclick = () => { renderReport(); show('viewReport'); };
@@ -644,7 +640,6 @@
   $('btnReportPrint').onclick = printReport;
   $('btnExamCreate').onclick = createExam;
   $('btnExamGrade').onclick = gradeExamNow;
-  $('btnExamPrint').onclick = printExam;
   $('navWords').onclick = () => { renderWords(); $('ioMsg').classList.add('hidden'); show('viewWords'); };
   $('navSettings').onclick = () => { renderSettings(); show('viewSettings'); };
   $('btnPlay').onclick = () => startRound(false);
