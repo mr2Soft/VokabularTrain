@@ -687,6 +687,20 @@
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 
+  // Vorgegebene Listen einmalig übernehmen (vorhandene Vokabeln bleiben mit Id, Score und Verlauf erhalten).
+  function applyBundles() {
+    const B = window.VocabBundles;
+    if (!B) return;
+    if (!state.bundles || typeof state.bundles !== 'object') state.bundles = {};
+    B.list.forEach(item => {
+      if (state.bundles[item.id]) return;
+      const r = C.mergeBundle(state.cards, item.text);
+      state.cards.push(...r.added);
+      state.bundles[item.id] = { added: r.added.length, updated: r.updated, at: Date.now() };
+    });
+  }
+  applyBundles();
+
   fillYearSelect($('ioYear'), true);
   refreshExportValues();
   save();

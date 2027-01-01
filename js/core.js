@@ -274,6 +274,28 @@
     };
   }
 
+  /**
+   * Übernimmt eine vorgegebene Liste (Text wie beim Import) in bestehende Vokabeln.
+   * Zuordnung über Deutsch+Englisch. Neue Vokabeln werden angehängt (added).
+   * Vorhandene behalten id, Score und Zähler; nur fehlende Lektion wird ergänzt (updated).
+   */
+  function mergeBundle(cards, text) {
+    const incoming = parseLines(text, [], {});
+    const byKey = new Map((cards || []).map(c => [pairKey(c.de, c.en), c]));
+    const added = [];
+    let updated = 0;
+    for (const inc of incoming.added) {
+      const ex = byKey.get(pairKey(inc.de, inc.en));
+      if (ex) {
+        if (!ex.lesson && inc.lesson) { ex.lesson = inc.lesson; updated++; }
+        continue;
+      }
+      added.push(inc);
+      byKey.set(pairKey(inc.de, inc.en), inc);
+    }
+    return { added, updated, errors: incoming.errors };
+  }
+
   const HISTORY_MAX = 10000; // ältere Einträge werden abgeschnitten (Speicherplatz auf dem Handy)
 
   /** Hält jede beantwortete Frage fest (Zeitpunkt, Vokabel, richtig/falsch) für die Auswertung. */
@@ -496,7 +518,7 @@
     normalize, makeCard, applyAnswer, weight, pickCard, pickDirection,
     questionFor, checkSpelling, pickOptions, parseLines, formatLines, evaluate, shuffle,
     summarize, selectForExport, filterCards, lessonsOf, NONE, YEAR_MIN, YEAR_MAX,
-    recordAnswer, dayKey, weekKey, fmtDay, report, escHtml, reportTableHtml, renderReportHtml,
+    mergeBundle, recordAnswer, dayKey, weekKey, fmtDay, report, escHtml, reportTableHtml, renderReportHtml,
     QTYPES, buildExam, gradeExam, examQuestionText, renderExamHtml
   };
 });

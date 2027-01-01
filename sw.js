@@ -1,7 +1,7 @@
 // Offline-Cache: die App funktioniert auch ohne Netz, sobald sie einmal geladen wurde.
 // Die Vokabeln liegen im localStorage und werden vom Cache nicht berührt.
-const CACHE = 'vokabel-huepfball-v2';
-const FILES = ['./', './index.html', './js/core.js', './js/app.js', './manifest.json', './icon.svg'];
+const CACHE = 'vokabel-huepfball-v3';
+const FILES = ['./', './index.html', './js/core.js', './js/app.js', './js/bundles.js', './manifest.json', './icon.svg'];
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));

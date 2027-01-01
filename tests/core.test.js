@@ -279,3 +279,35 @@ test('Klausur-HTML enthält Lösungsteil und escaped', () => {
   assert.ok(html.includes('Lösungen'));
   assert.ok(!html.includes('<i>'));
 });
+
+// ---------- Vorgegebene Listen übernehmen ----------
+test('Liste übernehmen: vorhandene Vokabel behält id, Score, Verlauf; nur fehlende Lektion wird ergänzt', () => {
+  const old = C.makeCard('Hund', 'dog', 'old-id');
+  old.score = 3; old.right = 5; old.wrong = 1;
+  const seed = C.makeCard('ich', 'I', 'seed');           // Startvokabel ohne Lektion
+  const r = C.mergeBundle([old, seed], 'Schuljahr 5\nUnit 2: Vocabulary\nHund;dog\nich;I\nneu;new');
+  assert.equal(r.added.length, 1);
+  assert.equal(r.added[0].de, 'neu');
+  assert.equal(old.id, 'old-id');
+  assert.equal(old.score, 3);
+  assert.equal(old.right, 5);
+  assert.equal(old.lesson, '2: Vocabulary');   // Hund hatte keine Lektion -> ergänzt
+});
+
+test('Liste übernehmen: Bestand mit Lektion bleibt unverändert', () => {
+  const card = C.makeCard('Hund', 'dog', 'x');
+  card.lesson = '1: Tiere';
+  const r = C.mergeBundle([card], 'Unit 2: Vocabulary\nHund;dog');
+  assert.equal(card.lesson, '1: Tiere');
+  assert.equal(r.updated, 0);
+  assert.equal(r.added.length, 0);
+});
+
+test('Liste übernehmen: Bundle-Listen sind fehlerfrei und ohne Doppelte', () => {
+  const B = require('../js/bundles.js');
+  const all = B.list.map(b => b.text).join('\n');
+  const r = C.mergeBundle([], all);
+  assert.deepEqual(r.errors, []);
+  const keys = new Set(r.added.map(c => (c.de + '|' + c.en).toLowerCase()));
+  assert.equal(keys.size, r.added.length);
+});
