@@ -121,3 +121,14 @@ Mit **Fortschritt zurücksetzen** in den Einstellungen fängt die Auswertung von
 - Funktioniert offline, sobald sie einmal geladen wurde (`sw.js`, `manifest.json`).
 - Speicherung im Browser des Geräts (`localStorage`).
 - Tests für die Logik: `npm test`.
+
+## Auswertung für die Eltern
+
+Unter **📊** steht die Auswertung: Antworten pro Tag und pro Woche (Anzahl, richtig, falsch, Quote) und die **Top-Fehlerwörter** (die am häufigsten falsch beantworteten Vokabeln).
+Mit **📄 Bericht für die Eltern öffnen** öffnet sich eine druckbare Seite, die man über das Browser-Menü drucken oder speichern kann.
+Jede Antwort wird mit Zeitpunkt auf dem Gerät gespeichert. Ältere Vokabeln bleiben unverändert; der Verlauf beginnt mit dieser Version. „Fortschritt zurücksetzen“ löscht auch den Verlauf.
+
+## Probe-Klausur
+
+Unter **📝** erstellt die App eine Probe-Klausur aus den Vokabeln. Es gibt nur Vokabelabfragen: Eintippen, Auswahl 1, 2, 3 und „Stimmt das?“.
+Die Auswahl (Schuljahr und Lektion) kommt von der Startseite. Nach dem Auswerten zeigt die App das Ergebnis, und die Druckansicht hat einen Lösungsteil.

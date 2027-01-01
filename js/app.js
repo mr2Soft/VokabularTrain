@@ -21,6 +21,7 @@
   function defaultState() {
     return {
       cards: SEED.map(([de, en]) => C.makeCard(de, en)),
+      history: [],
       settings: { mode: 'choice', direction: 'mix', timer: 0 }
     };
   }
@@ -37,6 +38,8 @@
       if (raw) s = JSON.parse(raw);
     } catch (e) { s = null; /* kaputte Daten -> Neustart mit Startvokabeln */ }
     if (!s || !Array.isArray(s.cards)) return defaultState();
+    // Bestehende Daten (ohne Verlauf) bleiben voll nutzbar: fehlender Verlauf wird leer angelegt.
+    if (!Array.isArray(s.history)) s.history = [];
     s.settings = Object.assign({ mode: 'choice', direction: 'mix', timer: 0 }, s.settings || {});
     if (!s.settings.filter) s.settings.filter = null;   // null = alle, wird beim Start gesetzt
     return s;
@@ -46,7 +49,7 @@
   }
 
   // ---------- Ansichten ----------
-  const views = ['viewStart', 'viewQuiz', 'viewResult', 'viewWords', 'viewSettings'];
+  const views = ['viewStart', 'viewQuiz', 'viewResult', 'viewWords', 'viewSettings', 'viewReport', 'viewExam'];
   function show(id) {
     views.forEach(v => $(v).classList.toggle('hidden', v !== id));
     window.scrollTo(0, 0);
@@ -227,6 +230,7 @@
     clearTimer();
     const { card, q, options } = session.current;
     C.applyAnswer(card, correct);
+    state.history = C.recordAnswer(state.history, card, correct);
     save();
     session.results.push({ id: card.id, de: card.de, en: card.en, correct });
     if (!correct && !session.practice) session.lives--;
@@ -457,8 +461,187 @@
     $('setTimer').value = String(state.settings.timer);
   }
 
+  // ---------- Auswertung für die Eltern ----------
+  let reportMode = 'day';
+
+  function fmtLocalDate(d) {
+    return C.fmtDay(C.dayKey(d.getTime())) + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
+  }
+
+  function openHtml(html) {
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+    const w = window.open(url, '_blank');
+    if (!w) flash('repMsg', 'Das Fenster wurde blockiert. Bitte Pop-ups für diese Seite erlauben.', true);
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
+  function renderReport() {
+    const rep = C.report(state.history, { top: 10 });
+    $('repSummary').textContent = rep.total
+      ? rep.total + ' Antworten an ' + rep.days.length + ' Tag(en), davon ' + rep.percent + ' % richtig.'
+      : 'Noch keine Antworten. Spiele eine Runde, dann erscheint hier die Auswertung.';
+    $('btday').classList.toggle('on', reportMode === 'day');
+    $('bweek').classList.toggle('on', reportMode === 'week');
+    if (reportMode === 'day') {
+      $('repTable').innerHTML = C.reportTableHtml(rep.days, C.fmtDay);
+    } else {
+      $('repTable').innerHTML = C.reportTableHtml(rep.weeks, k => 'Woche ab ' + C.fmtDay(k));
+    }
+    const ul = $('repMistakes');
+    ul.innerHTML = '';
+    if (!rep.topMistakes.length) {
+      ul.innerHTML = '<li><span class="hint">Keine Fehler erfasst.</span></li>';
+      return;
+    }
+    rep.topMistakes.forEach(m => {
+      const li = document.createElement('li');
+      const box = document.createElement('span');
+      box.textContent = m.de + ' = ' + m.en;
+      const hint = document.createElement('span');
+      hint.className = 'hint';
+      hint.textContent = m.wrong + ' von ' + m.total + ' falsch';
+      li.appendChild(box); li.appendChild(hint);
+      ul.appendChild(li);
+    });
+  }
+
+  function printReport() {
+    const rep = C.report(state.history, { top: 15 });
+    const html = C.renderReportHtml(rep, {
+      title: 'Lernbericht Vokabeln',
+      generated: 'Erstellt am ' + fmtLocalDate(new Date())
+    });
+    openHtml(html);
+  }
+
+  // ---------- Probe-Klausur ----------
+  let exam = null;   // { questions, responses, graded }
+
+  function renderExamSetup() {
+    const pool = C.filterCards(state.cards, currentFilter()).length;
+    $('exPool').textContent = pool
+      ? pool + ' Vokabeln in der Auswahl von der Startseite (Schuljahr und Lektion).'
+      : 'Keine Vokabeln in der Auswahl. Bitte auf der Startseite Schuljahr/Lektion wählen.';
+    $('btnExamCreate').disabled = pool === 0;
+    $('examBox').classList.add('hidden');
+    exam = null;
+    renderPresets();
+  }
+
+  // Vorgegebene Klausuren (immer gleiche Fragen, offline aus der App).
+  function renderPresets() {
+    const box = $('examPresets');
+    box.innerHTML = '';
+    const B = window.VocabBundles;
+    if (!B || !B.exams) return;
+    B.exams.forEach(ex => {
+      const pool = state.cards.filter(c => ex.lessons.includes(c.lesson) && C.isEasyCard(c));
+      const b = document.createElement('button');
+      b.className = 'big secondary';
+      b.textContent = ex.title;
+      b.disabled = pool.length < 3;
+      b.onclick = () => startPresetExam(ex);
+      box.appendChild(b);
+    });
+  }
+
+  function startPresetExam(ex) {
+    const pool = state.cards.filter(c => ex.lessons.includes(c.lesson) && C.isEasyCard(c));
+    // Vorgegebene Klausuren für Einsteiger: 10 Fragen, nur Eintippen, Deutsch -> Englisch, kurze Wörter.
+    const questions = C.buildExam(pool, {
+      count: 10, types: ['write'], direction: 'de-en', rng: C.seededRng(100 + ex.n)
+    });
+    exam = { questions, responses: questions.map(() => null), graded: false, title: ex.title };
+    renderExam();
+    $('examBox').classList.remove('hidden');
+    $('examResult').classList.add('hidden');
+    window.scrollTo(0, 0);
+  }
+
+  function createExam() {
+    const pool = C.filterCards(state.cards, currentFilter());
+    const types = [];
+    if ($('exWrite').checked) types.push('write');
+    if ($('exChoice').checked) types.push('choice');
+    if ($('exTf').checked) types.push('tf');
+    if (!pool.length) return;
+    if (!types.length) { $('exPool').textContent = 'Bitte mindestens eine Aufgabenart wählen.'; return; }
+    const questions = C.buildExam(pool, { count: Number($('exCount').value), types });
+    exam = { questions, responses: questions.map(() => null), graded: false };
+    renderExam();
+    $('examBox').classList.remove('hidden');
+    $('examResult').classList.add('hidden');
+  }
+
+  function renderExam() {
+    const ol = $('examList');
+    ol.innerHTML = '';
+    exam.questions.forEach((q, i) => {
+      const li = document.createElement('li');
+      li.className = 'exq';
+      const text = document.createElement('div');
+      text.textContent = C.examQuestionText(q);
+      li.appendChild(text);
+      const set = v => { exam.responses[i] = v; renderExam(); };
+      if (q.type === 'write') {
+        const input = document.createElement('input');
+        input.type = 'text'; input.autocomplete = 'off'; input.autocapitalize = 'off'; input.spellcheck = false;
+        input.value = exam.responses[i] || '';
+        input.disabled = exam.graded;
+        input.addEventListener('input', () => { exam.responses[i] = input.value; });
+        li.appendChild(input);
+      } else {
+        const opts = q.type === 'choice'
+          ? q.options.map((t, j) => ({ label: (j + 1) + ') ' + t, value: j }))
+          : [{ label: 'stimmt', value: true }, { label: 'stimmt nicht', value: false }];
+        const row = document.createElement('div');
+        row.className = 'opts2';
+        opts.forEach(o => {
+          const b = document.createElement('button');
+          b.textContent = o.label;
+          b.disabled = exam.graded;
+          if (exam.responses[i] === o.value) b.classList.add('sel');
+          b.onclick = () => set(o.value);
+          row.appendChild(b);
+        });
+        li.appendChild(row);
+      }
+      if (exam.graded) {
+        const ok = C.gradeExam([q], [exam.responses[i]])[0];
+        li.classList.add(ok ? 'ok' : 'bad');
+        const sol = document.createElement('div');
+        sol.className = 'hint';
+        sol.textContent = q.type === 'tf'
+          ? (q.truth ? 'Richtig: stimmt' : 'Richtig: stimmt nicht, richtig wäre ' + q.solution)
+          : (q.type === 'choice' ? 'Richtig: ' + q.options[q.correctIndex] : 'Richtig: ' + q.solution);
+        li.appendChild(sol);
+      }
+      ol.appendChild(li);
+    });
+  }
+
+  function gradeExamNow() {
+    if (!exam) return;
+    const res = C.gradeExam(exam.questions, exam.responses);
+    const right = res.filter(Boolean).length;
+    exam.graded = true;
+    renderExam();
+    $('examResult').textContent = 'Ergebnis: ' + right + ' von ' + exam.questions.length + ' richtig (' +
+      Math.round(100 * right / exam.questions.length) + ' %).';
+    $('examResult').classList.remove('hidden');
+    $('examResult').classList.remove('err');
+    window.scrollTo(0, 0);
+  }
+
   // ---------- Verdrahtung ----------
   $('navStart').onclick = () => { renderStart(); show('viewStart'); };
+  $('navReport').onclick = () => { renderReport(); show('viewReport'); };
+  $('navExam').onclick = () => { renderExamSetup(); show('viewExam'); };
+  $('btday').onclick = () => { reportMode = 'day'; renderReport(); };
+  $('bweek').onclick = () => { reportMode = 'week'; renderReport(); };
+  $('btnReportPrint').onclick = printReport;
+  $('btnExamCreate').onclick = createExam;
+  $('btnExamGrade').onclick = gradeExamNow;
   $('navWords').onclick = () => { renderWords(); $('ioMsg').classList.add('hidden'); show('viewWords'); };
   $('navSettings').onclick = () => { renderSettings(); show('viewSettings'); };
   $('btnPlay').onclick = () => startRound(false);
@@ -520,6 +703,7 @@
   $('btnReset').onclick = () => {
     if (!confirm('Alle Fortschritte zurücksetzen? Die Vokabeln bleiben erhalten.')) return;
     state.cards.forEach(c => { c.score = 0; c.right = 0; c.wrong = 0; });
+    state.history = [];
     save();
     flash('ioMsg', 'Fortschritt zurückgesetzt.');
   };
@@ -527,6 +711,20 @@
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
+
+  // Vorgegebene Listen einmalig übernehmen (vorhandene Vokabeln bleiben mit Id, Score und Verlauf erhalten).
+  function applyBundles() {
+    const B = window.VocabBundles;
+    if (!B) return;
+    if (!state.bundles || typeof state.bundles !== 'object') state.bundles = {};
+    B.list.forEach(item => {
+      if (state.bundles[item.id]) return;
+      const r = C.mergeBundle(state.cards, item.text);
+      state.cards.push(...r.added);
+      state.bundles[item.id] = { added: r.added.length, updated: r.updated, at: Date.now() };
+    });
+  }
+  applyBundles();
 
   fillYearSelect($('ioYear'), true);
   refreshExportValues();

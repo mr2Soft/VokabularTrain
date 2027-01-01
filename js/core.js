@@ -274,10 +274,271 @@
     };
   }
 
+  /**
+   * Übernimmt eine vorgegebene Liste (Text wie beim Import) in bestehende Vokabeln.
+   * Zuordnung über Deutsch+Englisch. Neue Vokabeln werden angehängt (added).
+   * Vorhandene behalten id, Score und Zähler; nur fehlende Lektion wird ergänzt (updated).
+   */
+  function mergeBundle(cards, text) {
+    const incoming = parseLines(text, [], {});
+    const byKey = new Map((cards || []).map(c => [pairKey(c.de, c.en), c]));
+    const added = [];
+    let updated = 0;
+    for (const inc of incoming.added) {
+      const ex = byKey.get(pairKey(inc.de, inc.en));
+      if (ex) {
+        if (!ex.lesson && inc.lesson) { ex.lesson = inc.lesson; updated++; }
+        continue;
+      }
+      added.push(inc);
+      byKey.set(pairKey(inc.de, inc.en), inc);
+    }
+    return { added, updated, errors: incoming.errors };
+  }
+
+  /**
+   * Leichte Karten für Klausuren der Einsteiger: englische Antwort kurz (höchstens 2 Wörter),
+   * keine Alternativen mit Komma, Schrägstrich, Klammer oder Auslassung.
+   */
+  function isEasyCard(c) {
+    const words = c.en.split(' ').filter(Boolean).length;
+    return words <= 2 && !/[,\/()]|\.\.\./.test(c.en) && !/[,\/]/.test(c.de);
+  }
+
+  /** Fester Zufallsgenerator (mulberry32): gleicher Seed = gleiche Klausur. */
+  function seededRng(seed) {
+    let a = seed | 0;
+    return function () {
+      a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  const HISTORY_MAX = 10000; // ältere Einträge werden abgeschnitten (Speicherplatz auf dem Handy)
+
+  /** Hält jede beantwortete Frage fest (Zeitpunkt, Vokabel, richtig/falsch) für die Auswertung. */
+  function recordAnswer(history, card, correct, now) {
+    const list = Array.isArray(history) ? history : [];
+    list.push({ t: now == null ? Date.now() : now, id: card.id, de: card.de, en: card.en, ok: !!correct });
+    if (list.length > HISTORY_MAX) list.splice(0, list.length - HISTORY_MAX);
+    return list;
+  }
+
+  function pad(n) { return String(n).padStart(2, '0'); }
+
+  /** Lokaler Tag als 'YYYY-MM-DD'. */
+  function dayKey(t) {
+    const d = new Date(t);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+
+  /** Woche als Schlüssel: Datum des Montags der Woche. */
+  function weekKey(t) {
+    const d = new Date(t);
+    const offset = (d.getDay() + 6) % 7;
+    return dayKey(new Date(d.getFullYear(), d.getMonth(), d.getDate() - offset).getTime());
+  }
+
+  /** 'YYYY-MM-DD' -> 'TT.MM.JJJJ' */
+  function fmtDay(key) {
+    const [y, m, d] = key.split('-');
+    return d + '.' + m + '.' + y;
+  }
+
+  function summarizeGroups(entries, keyOf) {
+    const map = new Map();
+    for (const e of entries) {
+      const k = keyOf(e.t);
+      let g = map.get(k);
+      if (!g) { g = { key: k, total: 0, right: 0, wrong: 0 }; map.set(k, g); }
+      g.total++;
+      if (e.ok) g.right++; else g.wrong++;
+    }
+    return [...map.values()]
+      .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+      .map(g => Object.assign(g, { percent: Math.round(100 * g.right / g.total) }));
+  }
+
+  /**
+   * Auswertung aus dem Verlauf: pro Tag, pro Woche und Top-Fehlerwörter.
+   * opts: { from, to } (ms, optional), top (Anzahl Fehlerwörter, Standard 10).
+   */
+  function report(history, opts) {
+    const o = opts || {};
+    const entries = (history || []).filter(e =>
+      (o.from == null || e.t >= o.from) && (o.to == null || e.t < o.to));
+    const mistakes = new Map();
+    for (const e of entries) {
+      let m = mistakes.get(e.id);
+      if (!m) { m = { id: e.id, de: e.de, en: e.en, wrong: 0, total: 0 }; mistakes.set(e.id, m); }
+      m.total++;
+      if (!e.ok) m.wrong++;
+    }
+    const topMistakes = [...mistakes.values()]
+      .filter(m => m.wrong > 0)
+      .sort((a, b) => b.wrong - a.wrong || (b.wrong / b.total) - (a.wrong / a.total) || a.de.localeCompare(b.de, 'de'))
+      .slice(0, o.top || 10);
+    const right = entries.filter(e => e.ok).length;
+    return {
+      total: entries.length,
+      right,
+      wrong: entries.length - right,
+      percent: entries.length ? Math.round(100 * right / entries.length) : null,
+      days: summarizeGroups(entries, dayKey),
+      weeks: summarizeGroups(entries, weekKey),
+      topMistakes
+    };
+  }
+
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  }
+
+  /** Tabelle für Tages- oder Wochenzeilen (neueste zuerst). labelOf(key) -> Anzeige. */
+  function reportTableHtml(rows, labelOf) {
+    if (!rows.length) return '<p>Noch keine Daten.</p>';
+    const body = rows.slice().reverse().map(r =>
+      '<tr><td>' + escHtml(labelOf(r.key)) + '</td><td>' + r.total + '</td><td>' + r.right +
+      '</td><td>' + r.wrong + '</td><td>' + r.percent + ' %</td></tr>').join('');
+    return '<table><thead><tr><th>Zeitraum</th><th>Fragen</th><th>richtig</th><th>falsch</th><th>Quote</th></tr></thead><tbody>' +
+      body + '</tbody></table>';
+  }
+
+  /** Druckbare Seite für die Eltern (eigenständiges HTML). */
+  function renderReportHtml(rep, opts) {
+    const o = opts || {};
+    const title = escHtml(o.title || 'Lernbericht Vokabeln');
+    const mistakes = rep.topMistakes.length
+      ? '<ol>' + rep.topMistakes.map(m => '<li>' + escHtml(m.de) + ' = ' + escHtml(m.en) +
+          ' <span class="muted">(' + m.wrong + ' von ' + m.total + ' falsch)</span></li>').join('') + '</ol>'
+      : '<p>Keine Fehler erfasst.</p>';
+    return '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+      '<title>' + title + '</title><style>' +
+      'body{font-family:system-ui,sans-serif;color:#1e1b4b;max-width:720px;margin:24px auto;padding:0 16px}' +
+      'table{border-collapse:collapse;width:100%;margin:8px 0 20px}' +
+      'th,td{border-bottom:1px solid #ddd;padding:6px 8px;text-align:right}' +
+      'th:first-child,td:first-child{text-align:left}' +
+      'h2{margin-top:28px;font-size:18px}.muted{color:#6b7280;font-size:14px}' +
+      '@media print{body{margin:0}h2{break-after:avoid}}' +
+      '</style></head><body>' +
+      '<h1>' + title + '</h1>' +
+      '<p class="muted">' + escHtml(o.generated || '') + '</p>' +
+      '<p>Insgesamt ' + rep.total + ' Antworten, davon ' + rep.percent + ' % richtig' +
+      (rep.total ? '' : ' (noch keine Übungen erfasst)') + '.</p>' +
+      '<h2>Pro Tag</h2>' + reportTableHtml(rep.days, fmtDay) +
+      '<h2>Pro Woche</h2>' + reportTableHtml(rep.weeks, k => 'Woche ab ' + fmtDay(k)) +
+      '<h2>Top-Fehlerwörter</h2>' + mistakes +
+      '</body></html>';
+  }
+
+  // ---------- Probe-Klausur (nur Vokabelabfragen) ----------
+  const QTYPES = ['write', 'choice', 'tf'];
+
+  /**
+   * Erzeugt Klausurfragen aus Karten. Typen:
+   *  write  – Wort eintippen (Schreibweise wie im Schreibmodus)
+   *  choice – 3 Antworten, eine richtig (1-2-3)
+   *  tf     – "Stimmt das?" zu einem Wortpaar (richtig oder falsch angeboten)
+   * opts: { count (Standard 20), types (Teilmenge von QTYPES), rng }
+   */
+  function buildExam(cards, opts) {
+    const o = opts || {};
+    const r = o.rng || Math.random;
+    const types = (o.types && o.types.length ? o.types : QTYPES).filter(t => QTYPES.includes(t));
+    const count = o.count || 20;
+    const questions = [];
+    if (!cards.length || !types.length) return questions;
+    const pool = shuffle(cards, r);
+    for (let i = 0; i < count; i++) {
+      const card = pool[i % pool.length];
+      const dir = o.direction || (r() < 0.5 ? 'de-en' : 'en-de');
+      const q = questionFor(card, dir);
+      let type = types[Math.floor(r() * types.length)];
+
+      if (type === 'choice') {
+        const opt = pickOptions(pool, card, dir, r);
+        if (opt) {
+          questions.push({ type, dir, prompt: q.prompt, options: opt.options, correctIndex: opt.correctIndex, solution: q.answer });
+          continue;
+        }
+        type = 'write';   // zu wenige Vokabeln für 3 Antworten
+      }
+      if (type === 'tf') {
+        const wrongCard = shuffle(pool, r).find(c =>
+          c.id !== card.id && questionFor(c, dir).answer.toLowerCase() !== q.answer.toLowerCase());
+        const truth = !wrongCard || r() < 0.5;
+        const shown = truth ? q.answer : questionFor(wrongCard, dir).answer;
+        questions.push({ type, dir, prompt: q.prompt, shown, truth, solution: q.answer });
+        continue;
+      }
+      questions.push({ type: 'write', dir, prompt: q.prompt, solution: q.answer });
+    }
+    return questions;
+  }
+
+  /**
+   * Bewertung: responses[i] passt zur Frage i (write: Text, choice: Index, tf: true/false).
+   * Gibt ein Array mit true/false je Frage zurück.
+   */
+  function gradeExam(questions, responses) {
+    return questions.map((q, i) => {
+      const resp = responses ? responses[i] : undefined;
+      if (resp == null) return false;
+      if (q.type === 'write') return checkSpelling(String(resp), q.solution);
+      if (q.type === 'choice') return Number(resp) === q.correctIndex;
+      return resp === q.truth;
+    });
+  }
+
+  function examQuestionText(q) {
+    const target = q.dir === 'de-en' ? 'Englische' : 'Deutsche';
+    if (q.type === 'write') return 'Übersetze ins ' + target + ': „' + q.prompt + '“';
+    if (q.type === 'choice') return 'Was heißt „' + q.prompt + '“ auf ' + (q.dir === 'de-en' ? 'Englisch' : 'Deutsch') + '?';
+    return 'Stimmt das? „' + q.prompt + '“ = „' + q.shown + '“';
+  }
+
+  /** Druckbare Klausur mit Lösungsteil (eigenständiges HTML). */
+  function renderExamHtml(questions, opts) {
+    const o = opts || {};
+    const title = escHtml(o.title || 'Vokabelklausur');
+    const items = questions.map((q, i) => {
+      let body;
+      if (q.type === 'write') body = '<div class="blank">______________________________</div>';
+      else if (q.type === 'choice') body = '<ul class="opts">' + q.options.map((opt, j) =>
+        '<li>☐ ' + (j + 1) + ') ' + escHtml(opt) + '</li>').join('') + '</ul>';
+      else body = '<div>☐ stimmt &nbsp;&nbsp; ☐ stimmt nicht</div>';
+      return '<li class="q"><div>' + escHtml(examQuestionText(q)) + '</div>' + body + '</li>';
+    }).join('');
+    const sol = questions.map((q, i) => {
+      let text;
+      if (q.type === 'tf') text = (q.truth ? 'stimmt' : 'stimmt nicht, richtig wäre: ' + q.solution);
+      else if (q.type === 'choice') text = q.options[q.correctIndex] + ' (Antwort ' + (q.correctIndex + 1) + ')';
+      else text = q.solution;
+      return '<li>' + escHtml(text) + '</li>';
+    }).join('');
+    return '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+      '<title>' + title + '</title><style>' +
+      'body{font-family:system-ui,sans-serif;color:#111;max-width:720px;margin:24px auto;padding:0 16px}' +
+      'ol{padding-left:22px}li.q{margin-bottom:16px;break-inside:avoid}' +
+      '.blank{margin:8px 0;color:#999}ul.opts{list-style:none;padding:0;margin:6px 0}' +
+      'h2{margin-top:32px;break-before:page}@media print{h2{break-before:page}}' +
+      '</style></head><body><h1>' + title + '</h1>' +
+      '<p>Name: ____________________ &nbsp; Datum: ____________</p>' +
+      '<ol>' + items + '</ol>' +
+      '<h2>Lösungen</h2><ol>' + sol + '</ol></body></html>';
+  }
+
   return {
     SCORE_MIN, SCORE_MAX, ROUND_LENGTH, LIVES,
     normalize, makeCard, applyAnswer, weight, pickCard, pickDirection,
     questionFor, checkSpelling, pickOptions, parseLines, formatLines, evaluate, shuffle,
-    summarize, selectForExport, filterCards, lessonsOf, NONE, YEAR_MIN, YEAR_MAX
+    summarize, selectForExport, filterCards, lessonsOf, NONE, YEAR_MIN, YEAR_MAX,
+    mergeBundle, seededRng, isEasyCard, recordAnswer, dayKey, weekKey, fmtDay, report, escHtml, reportTableHtml, renderReportHtml,
+    QTYPES, buildExam, gradeExam, examQuestionText, renderExamHtml
   };
 });
