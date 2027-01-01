@@ -305,6 +305,18 @@
     return words <= 2 && !/[,\/()]|\.\.\./.test(c.en) && !/[,\/]/.test(c.de);
   }
 
+  /**
+   * Fragen für Lücken füllen (kind 'gap', Eintrag mit text/answer/hint) und Sätze bilden
+   * (kind 'build', Eintrag mit words/answer/hint). Eine feste Auswahl aus count Einträgen.
+   */
+  function sentenceQuestions(items, kind, opts) {
+    const o = opts || {};
+    const r = o.rng || Math.random;
+    return shuffle(items, r).slice(0, o.count || 10).map(it => kind === 'build'
+      ? { type: 'build', prompt: shuffle(it.words, r).join(' / '), solution: it.answer, hint: it.hint }
+      : { type: 'gap', prompt: it.text, solution: it.answer, hint: it.hint });
+  }
+
   /** Fester Zufallsgenerator (mulberry32): gleicher Seed = gleiche Klausur. */
   function seededRng(seed) {
     let a = seed | 0;
@@ -488,7 +500,7 @@
     return questions.map((q, i) => {
       const resp = responses ? responses[i] : undefined;
       if (resp == null) return false;
-      if (q.type === 'write') return checkSpelling(String(resp), q.solution);
+      if (q.type === 'write' || q.type === 'gap' || q.type === 'build') return checkSpelling(String(resp), q.solution);
       if (q.type === 'choice') return Number(resp) === q.correctIndex;
       return resp === q.truth;
     });
@@ -497,6 +509,8 @@
   function examQuestionText(q) {
     const target = q.dir === 'de-en' ? 'Englische' : 'Deutsche';
     if (q.type === 'write') return 'Übersetze ins ' + target + ': „' + q.prompt + '“';
+    if (q.type === 'gap') return 'Setze das richtige Wort ein: „' + q.prompt + '“ (Hinweis: ' + q.hint + ')';
+    if (q.type === 'build') return 'Bilde den englischen Satz aus diesen Wörtern: ' + q.prompt + ' (Hinweis: ' + q.hint + ')';
     if (q.type === 'choice') return 'Was heißt „' + q.prompt + '“ auf ' + (q.dir === 'de-en' ? 'Englisch' : 'Deutsch') + '?';
     return 'Stimmt das? „' + q.prompt + '“ = „' + q.shown + '“';
   }
@@ -538,7 +552,7 @@
     normalize, makeCard, applyAnswer, weight, pickCard, pickDirection,
     questionFor, checkSpelling, pickOptions, parseLines, formatLines, evaluate, shuffle,
     summarize, selectForExport, filterCards, lessonsOf, NONE, YEAR_MIN, YEAR_MAX,
-    mergeBundle, seededRng, isEasyCard, recordAnswer, dayKey, weekKey, fmtDay, report, escHtml, reportTableHtml, renderReportHtml,
+    mergeBundle, seededRng, isEasyCard, sentenceQuestions, recordAnswer, dayKey, weekKey, fmtDay, report, escHtml, reportTableHtml, renderReportHtml,
     QTYPES, buildExam, gradeExam, examQuestionText, renderExamHtml
   };
 });
