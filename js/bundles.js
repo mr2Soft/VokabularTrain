@@ -196,10 +196,19 @@ seins;his
 unsers;ours
 eures;yours (all)`;
 
+  // Vorgegebene Klausuren (Vokabelabfragen aus den Lektionen, fester Seed = immer gleiche Fragen).
+  const EXAMS = [
+    { n: 1, title: 'Klausur 1 · Unit 2: Vocabulary und Family and home', lessons: ['2: Vocabulary', '2: Family and home'] },
+    { n: 2, title: 'Klausur 2 · Unit 2: Station 1 und Station 2', lessons: ['2: Station 1', '2: Station 2'] },
+    { n: 3, title: 'Klausur 3 · Unit 2: Viewing und Pronomen und Verben', lessons: ['2: Viewing', 'Pronomen und Verben'] },
+    { n: 4, title: 'Klausur 4 · Unit 3: Listening und Reading', lessons: ['3: Listening', '3: Reading'] }
+  ];
+
   return {
     list: [
       { id: 'sj5-unit2-3-v1', text: SJ5 },
       { id: 'pronomen-verben-v1', text: PRONOMEN }
-    ]
+    ],
+    exams: EXAMS
   };
 });

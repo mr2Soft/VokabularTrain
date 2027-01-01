@@ -525,6 +525,34 @@
     $('btnExamCreate').disabled = pool === 0;
     $('examBox').classList.add('hidden');
     exam = null;
+    renderPresets();
+  }
+
+  // Vorgegebene Klausuren (immer gleiche Fragen, offline aus der App).
+  function renderPresets() {
+    const box = $('examPresets');
+    box.innerHTML = '';
+    const B = window.VocabBundles;
+    if (!B || !B.exams) return;
+    B.exams.forEach(ex => {
+      const pool = state.cards.filter(c => ex.lessons.includes(c.lesson));
+      const b = document.createElement('button');
+      b.className = 'big secondary';
+      b.textContent = ex.title;
+      b.disabled = pool.length < 3;
+      b.onclick = () => startPresetExam(ex);
+      box.appendChild(b);
+    });
+  }
+
+  function startPresetExam(ex) {
+    const pool = state.cards.filter(c => ex.lessons.includes(c.lesson));
+    const questions = C.buildExam(pool, { count: 20, rng: C.seededRng(100 + ex.n) });
+    exam = { questions, responses: questions.map(() => null), graded: false, title: ex.title };
+    renderExam();
+    $('examBox').classList.remove('hidden');
+    $('examResult').classList.add('hidden');
+    window.scrollTo(0, 0);
   }
 
   function createExam() {
@@ -604,7 +632,7 @@
 
   function printExam() {
     if (!exam) return;
-    openHtml(C.renderExamHtml(exam.questions, { title: 'Vokabelklausur' }));
+    openHtml(C.renderExamHtml(exam.questions, { title: exam.title || 'Vokabelklausur' }));
   }
 
   // ---------- Verdrahtung ----------
