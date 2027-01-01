@@ -64,6 +64,19 @@
   .chip { padding:8px 12px; border-radius:20px; border:2px solid #c7d2fe; background:#fff; font-size:15px; color:var(--ink); cursor:pointer; }
   .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
   .chip.all { font-weight:700; }
+  .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  table { width:100%; border-collapse:collapse; font-size:15px; margin:6px 0 14px; }
+  th, td { padding:6px 4px; border-bottom:1px solid #eee; text-align:right; }
+  th:first-child, td:first-child { text-align:left; }
+  .exam-list { padding-left:22px; }
+  .exq { margin-bottom:14px; }
+  .exq input { width:100%; padding:10px; font-size:16px; border:2px solid #c7d2fe; border-radius:10px; margin-top:4px; }
+  .exq.ok > div:first-child::after { content:' ✓'; color:var(--good); }
+  .exq.bad > div:first-child::after { content:' ✗'; color:var(--bad); }
+  .opts2 { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .opts2 button { padding:10px 12px; border:0; border-radius:10px; background:#e0e7ff; font-size:15px; cursor:pointer; }
+  .opts2 button.sel { background:var(--accent); color:#fff; }
+  .opts2 button:disabled { opacity:.7; }
 </style>
 </head>
 <body>
@@ -72,6 +85,8 @@
   <nav>
     <button id="navStart">Start</button>
     <button id="navWords">Wörter</button>
+    <button id="navReport" title="Auswertung">📊</button>
+    <button id="navExam" title="Probe-Klausur">📝</button>
     <button id="navSettings">⚙️</button>
   </nav>
 </header>
@@ -213,6 +228,48 @@
   <button class="big" id="btnSaveSettings">Speichern</button>
   <button class="big bad" id="btnReset">Fortschritt zurücksetzen</button>
   <p class="hint">Alle Daten werden nur auf diesem Gerät gespeichert.</p>
+</section>
+
+<!-- AUSWERTUNG (für Eltern) -->
+<section id="viewReport" class="panel hidden">
+  <h2>📊 Auswertung</h2>
+  <p class="hint">Alle Antworten seit dem letzten „Fortschritt zurücksetzen“. Die Daten bleiben auf diesem Gerät.</p>
+  <div class="chips">
+    <button class="chip" id="btday">Pro Tag</button>
+    <button class="chip" id="bweek">Pro Woche</button>
+  </div>
+  <p id="repSummary"></p>
+  <div id="repTable"></div>
+  <h2 style="margin-top:20px">🔁 Top-Fehlerwörter</h2>
+  <ol class="list" id="repMistakes"></ol>
+  <button class="big" id="btnReportPrint">📄 Bericht für die Eltern öffnen</button>
+  <p class="msg err hidden" id="repMsg"></p>
+</section>
+
+<!-- PROBE-KLAUSUR -->
+<section id="viewExam" class="panel hidden">
+  <h2>📝 Probe-Klausur</h2>
+  <p class="hint">Nur Vokabelabfragen. Die Auswahl (Schuljahr und Lektion) kommt von der Startseite.</p>
+  <p class="hint" id="exPool"></p>
+  <label>Anzahl Aufgaben</label>
+  <select id="exCount">
+    <option value="10">10</option>
+    <option value="20" selected>20</option>
+    <option value="30">30</option>
+  </select>
+  <label>Aufgabenarten</label>
+  <p class="hint">
+    <label><input type="checkbox" id="exWrite" checked> Eintippen</label>
+    <label><input type="checkbox" id="exChoice" checked> Auswahl 1, 2, 3</label>
+    <label><input type="checkbox" id="exTf" checked> Stimmt das?</label>
+  </p>
+  <button class="big" id="btnExamCreate">Klausur erstellen</button>
+  <div id="examBox" class="hidden">
+    <ol class="exam-list" id="examList"></ol>
+    <button class="big good" id="btnExamGrade">Auswerten</button>
+    <p class="msg hidden" id="examResult"></p>
+    <button class="big secondary" id="btnExamPrint">🖨 Druckansicht (mit Lösungen)</button>
+  </div>
 </section>
 
 </main>

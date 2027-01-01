@@ -202,3 +202,80 @@ test('Übungsmodus bevorzugt Fehler stärker als das Spiel', () => {
   const practice = C.weight(hard, true) / C.weight(easy, true);
   assert.ok(practice > game * 2, 'Übung: ' + practice + ' vs Spiel: ' + game);
 });
+
+// ---------- Verlauf und Auswertung ----------
+const at = (y, m, d, h = 12) => new Date(y, m - 1, d, h).getTime();
+
+test('Verlauf: Antworten werden mit Zeit festgehalten und gekappt', () => {
+  const c = C.makeCard('Hund', 'dog', 'x');
+  let h = C.recordAnswer(undefined, c, true, at(2027, 1, 4));
+  h = C.recordAnswer(h, c, false, at(2027, 1, 4));
+  assert.equal(h.length, 2);
+  assert.equal(h[1].ok, false);
+  assert.equal(h[0].de, 'Hund');
+});
+
+test('Wochen beginnen am Montag, Tage lokal', () => {
+  // 2027-01-01 ist ein Freitag, Montag davor ist 2026-12-28
+  assert.equal(C.weekKey(at(2027, 1, 1)), '2026-12-28');
+  assert.equal(C.weekKey(at(2027, 1, 4)), '2027-01-04');
+  assert.equal(C.dayKey(at(2027, 1, 1)), '2027-01-01');
+});
+
+test('Auswertung: Tage, Wochen, Quote und Top-Fehlerwörter', () => {
+  const a = { id: 'a', de: 'Hund', en: 'dog' };
+  const b = { id: 'b', de: 'Katze', en: 'cat' };
+  let h = [];
+  h = C.recordAnswer(h, a, false, at(2027, 1, 4));
+  h = C.recordAnswer(h, a, false, at(2027, 1, 5));
+  h = C.recordAnswer(h, a, true, at(2027, 1, 5));
+  h = C.recordAnswer(h, b, true, at(2027, 1, 5));
+  const rep = C.report(h);
+  assert.equal(rep.total, 4);
+  assert.equal(rep.percent, 50);
+  assert.equal(rep.days.length, 2);
+  assert.equal(rep.days[1].total, 3);
+  assert.equal(rep.weeks.length, 1);
+  assert.equal(rep.topMistakes[0].id, 'a');
+  assert.equal(rep.topMistakes[0].wrong, 2);
+  assert.equal(rep.topMistakes.length, 1);
+});
+
+test('Parent-Bericht escaped Vokabeln', () => {
+  const h = C.recordAnswer([], C.makeCard('<b>x</b>', 'y', 'z'), false, at(2027, 1, 4));
+  const html = C.renderReportHtml(C.report(h), { title: 'T' });
+  assert.ok(!html.includes('<b>x</b>'));
+  assert.ok(html.includes('&lt;b&gt;x&lt;/b&gt;'));
+});
+
+// ---------- Probe-Klausur ----------
+test('Klausur: nur Vokabelfragen, Anzahl und Bewertung', () => {
+  const cards = [['Hund', 'dog'], ['Katze', 'cat'], ['Maus', 'mouse'], ['Pferd', 'horse']]
+    .map(([d, e], i) => C.makeCard(d, e, 'k' + i));
+  const qs = C.buildExam(cards, { count: 12, rng: () => 0.3 });
+  assert.equal(qs.length, 12);
+  for (const q of qs) assert.ok(['write', 'choice', 'tf'].includes(q.type));
+  // Richtige Antworten bewerten
+  const responses = qs.map(q => {
+    if (q.type === 'write') return q.solution;
+    if (q.type === 'choice') return q.correctIndex;
+    return q.truth;
+  });
+  assert.deepEqual(C.gradeExam(qs, responses), qs.map(() => true));
+  assert.deepEqual(C.gradeExam(qs, qs.map(() => null)), qs.map(() => false));
+});
+
+test('Klausur: nur Schreibfragen, wenn gewünscht; zu wenige Karten ohne Fehler', () => {
+  const one = [C.makeCard('Hund', 'dog', 'k1')];
+  const qs = C.buildExam(one, { count: 3, types: ['choice'], rng: () => 0.9 });
+  assert.equal(qs.length, 3);
+  assert.ok(qs.every(q => q.type === 'write'));
+  assert.deepEqual(C.buildExam([], { count: 3 }), []);
+});
+
+test('Klausur-HTML enthält Lösungsteil und escaped', () => {
+  const cards = [C.makeCard('<i>', 'x', 'k1'), C.makeCard('Hund', 'dog', 'k2'), C.makeCard('Katze', 'cat', 'k3')];
+  const html = C.renderExamHtml(C.buildExam(cards, { count: 4, rng: () => 0.2 }), { title: 'Test' });
+  assert.ok(html.includes('Lösungen'));
+  assert.ok(!html.includes('<i>'));
+});
