@@ -532,25 +532,35 @@
   function renderPresets() {
     const box = $('examPresets');
     box.innerHTML = '';
-    const B = window.VocabBundles;
-    if (!B || !B.exams) return;
-    B.exams.forEach(ex => {
-      const pool = state.cards.filter(c => ex.lessons.includes(c.lesson) && C.isEasyCard(c));
+    presetExams().forEach(ex => {
       const b = document.createElement('button');
       b.className = 'big secondary';
       b.textContent = ex.title;
-      b.disabled = pool.length < 3;
+      b.disabled = ex.items ? ex.items.length < 3 : presetPool(ex).length < 3;
       b.onclick = () => startPresetExam(ex);
       box.appendChild(b);
     });
   }
 
+  function presetExams() {
+    const B = window.VocabBundles, S = window.VocabSentences;
+    return (B && B.exams ? B.exams : []).concat(S && S.exams ? S.exams : []);
+  }
+  function presetPool(ex) {
+    return state.cards.filter(c => ex.lessons.includes(c.lesson) && C.isEasyCard(c));
+  }
+
   function startPresetExam(ex) {
-    const pool = state.cards.filter(c => ex.lessons.includes(c.lesson) && C.isEasyCard(c));
-    // Vorgegebene Klausuren für Einsteiger: 10 Fragen, nur Eintippen, Deutsch -> Englisch, kurze Wörter.
-    const questions = C.buildExam(pool, {
-      count: 10, types: ['write'], direction: 'de-en', rng: C.seededRng(100 + ex.n)
-    });
+    let questions;
+    if (ex.items) {
+      // Lücken füllen oder Sätze bilden: 10 feste Aufgaben, alles getippt.
+      questions = C.sentenceQuestions(ex.items, ex.kind, { count: 10, rng: C.seededRng(200 + ex.n) });
+    } else {
+      // Vokabel-Klausuren für Einsteiger: 10 Fragen, nur Eintippen, Deutsch -> Englisch, kurze Wörter.
+      questions = C.buildExam(presetPool(ex), {
+        count: 10, types: ['write'], direction: 'de-en', rng: C.seededRng(100 + ex.n)
+      });
+    }
     exam = { questions, responses: questions.map(() => null), graded: false, title: ex.title };
     renderExam();
     $('examBox').classList.remove('hidden');
@@ -583,7 +593,7 @@
       text.textContent = C.examQuestionText(q);
       li.appendChild(text);
       const set = v => { exam.responses[i] = v; renderExam(); };
-      if (q.type === 'write') {
+      if (q.type === 'write' || q.type === 'gap' || q.type === 'build') {
         const input = document.createElement('input');
         input.type = 'text'; input.autocomplete = 'off'; input.autocapitalize = 'off'; input.spellcheck = false;
         input.value = exam.responses[i] || '';

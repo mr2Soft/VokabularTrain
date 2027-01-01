@@ -311,3 +311,22 @@ test('Liste übernehmen: Bundle-Listen sind fehlerfrei und ohne Doppelte', () =>
   const keys = new Set(r.added.map(c => (c.de + '|' + c.en).toLowerCase()));
   assert.equal(keys.size, r.added.length);
 });
+
+// ---------- Lücken füllen und Sätze bilden ----------
+test('Lücken und Satzbau: Fragen, Bewertung, Wortgruppen', () => {
+  const S = require('../js/sentences.js');
+  const gap = S.exams.find(e => e.kind === 'gap');
+  const qs = C.sentenceQuestions(gap.items, 'gap', { count: 10, rng: () => 0.4 });
+  assert.equal(qs.length, 10);
+  assert.ok(qs.every(q => q.type === 'gap' && q.prompt.includes('___') && q.hint));
+  assert.deepEqual(C.gradeExam(qs, qs.map(q => q.solution)), qs.map(() => true));
+  assert.deepEqual(C.gradeExam(qs, qs.map(() => 'xyz')), qs.map(() => false));
+
+  const build = S.exams.find(e => e.kind === 'build');
+  const bq = C.sentenceQuestions(build.items, 'build', { count: 10, rng: () => 0.7 });
+  assert.ok(bq.every(q => q.type === 'build' && q.prompt.includes(' / ')));
+  assert.deepEqual(C.gradeExam(bq, bq.map(q => q.solution)), bq.map(() => true));
+  // Groß/Klein egal, Satzzeichen zählt
+  assert.equal(C.checkSpelling('my mum is nice.', 'My mum is nice.'), true);
+  assert.equal(C.checkSpelling('My mum is nice', 'My mum is nice.'), false);
+});
