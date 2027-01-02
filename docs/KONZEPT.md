@@ -64,7 +64,19 @@ der Hund;dog;Satz: My dog is funny. | Übersetzung: Mein Hund ist lustig. | Bild
 - Die App liefert die fertigen Bot-Aufträge zum Kopieren: „Buchseiten abfotografieren“ und „Meine Wörter ergänzen“
   (enthält die Wörter ohne Satz aus der gewählten Lektion). Kopieren, Bot antwortet, Antwort einfügen, prüfen, aufnehmen.
 
-## 4. Für Eltern
+## 4. Sprechen mit Selbstkontrolle
+
+Ablauf je Wort oder Satz: **Hören → Aufnehmen → Vergleichen → Selbst einschätzen.**
+- Nach der Aufnahme spielt die App erst das Vorbild, dann die eigene Stimme. Beides lässt sich einzeln und nacheinander wiederholen.
+- Einschätzung: „Klingt gut“, „Fast“, „Übe ich nochmal“. Was nochmal geübt werden soll, kommt am Ende der Runde einmal wieder.
+- Der Stern ist für das Sprechen, nicht für die Einschätzung. So lohnt sich Ehrlichkeit.
+- Die Einschätzung ändert weder Lernstufe noch Richtig/Falsch-Statistik, denn sie sagt nichts darüber, ob das Wort gewusst wird.
+- Ein kurzer Aussprache-Tipp hilft beim Hinhören (th, w, v, r, stumme Buchstaben).
+- **Datenschutz:** Aufnahmen bleiben nur im Arbeitsspeicher, werden beim nächsten Wort gelöscht, nie gespeichert und nie verschickt.
+  Keine automatische Bewertung, denn die Spracherkennung im Browser schickt Aufnahmen meist an einen Server.
+- Ohne Mikrofon oder Erlaubnis geht die Übung weiter: hören, laut nachsprechen, einschätzen.
+
+## 5. Für Eltern
 Eigener Bereich mit der bisherigen Auswertung plus: Wörter je Lernstufe, heute fällig, Trainingstage. Dazu Einstellungen.
 
 ---
@@ -147,6 +159,15 @@ Neun Spiele, jedes übt etwas anderes. Der Hüpfball bleibt in app.js, die ander
 - `stop()` beendet alle Timer, Animationen, Listener und leert den Host.
 - Kein Zeitlimit, das etwas wegnimmt: Was durchfällt oder wegfliegt, kommt wieder. Bei Fehlern zeigt das Spiel kurz die Lösung.
 - Reine Logik (Gitter, Buchstaben, Auswahl) als exportierte, getestete Funktionen.
+
+## speak.js → `VocabSpeak`
+- Reine Logik (getestet): `speakItems(cards, {rng, count, sentences})` → höchstens 6 Einträge `{card, text, kind:'word'|'sentence', de}`, begonnene Wörter zuerst,
+  Wörter ohne lesbare Form (z. B. `step-`) weglassen, Sätze für Karten ab Stufe 2, höchstens 2 pro Runde; `soundTip(text, info)` → kurzer deutscher Tipp oder `''`;
+  `recordSpoken(card, rating, now)` → `card.spoken = { n, last:'good'|'almost'|'again', day }`.
+- `createRecorder({ maxMs: 8000 })` → `{ supported, start(), stop() -> {url, ms}|null, play(), dispose() }`. getUserMedia erst beim Tippen auf Aufnehmen,
+  Mikrofon nach jeder Aufnahme freigeben (sonst wird auf Android die Wiedergabe leise), Blob-URLs immer widerrufen, Aufnahme beim Ausblenden der Seite beenden.
+  MIME per `MediaRecorder.isTypeSupported` wählen (webm/opus, mp4). Fehler als `{ error: 'denied'|'nomic'|'failed' }`.
+- `panel(host, { text, de, emoji, tip, canSpeak, speak(text, onend), recorder, onRated(rating), compact })` zeichnet den Ablauf; gibt `stop()` zurück.
 
 ## Oberfläche
 Handy zuerst (360 px breit), Tippflächen ≥ 48 px, keine Querscrolls, `prefers-reduced-motion` beachten. Untere Leiste: Start, Hüpfi, Klausur, Wörter, Eltern.
