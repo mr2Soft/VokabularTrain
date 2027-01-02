@@ -46,7 +46,7 @@ keine Strafen, keine Zufallskisten, kein Echtgeld, keine Ranglisten. Nichts geht
 - **Serie:** Trainingstage in Folge, ein Pausentag dazwischen ist erlaubt.
 - **Abzeichen:** für Lernziele (erstes Training, 10/50/100 Wörter sitzen, 3/7/30 Trainingstage, 5 Fehlerwörter geknackt ...).
 - **Reise:** Jede Lektion ist eine Station mit Fortschrittsbalken. Antippen trainiert genau diese Lektion.
-- **Spiele:** Hüpfball (wie bisher), Paare finden, Fehler-Monster (nur schwierige Wörter; richtig = Monster gefangen).
+- **Spiele:** neun verschiedene, siehe unten.
 
 ## 3. Vorbereitete Sets importieren
 
@@ -125,6 +125,28 @@ Zustand `state.game` = `{ name:'Hüpfi', stars, earned, owned:[], worn:{color,ha
 - `renderMascot(game, { mood, size }) -> SVG-String` (viewBox 0 0 200 200, mood `idle|happy|sad|think|sleep`). `worldStyle(game) -> CSS-background`.
   Nur inline-SVG, keine externen Dateien. IDs in Verläufen pro Aufruf eindeutig. Name und Nutzertext nie ungeprüft einsetzen.
 - `line(kind, name, rng)`: kurze, freundliche deutsche Sprüche für `hello|right|wrong|close|done|back|sleep`.
+
+## games.js → `VocabGames` und css/games.css
+Neun Spiele, jedes übt etwas anderes. Der Hüpfball bleibt in app.js, die anderen acht stehen hier. Dauer je 1 bis 3 Minuten.
+
+| id | Spiel | Was man tut | Übt |
+|---|---|---|---|
+| (app.js) | Hüpfball | Ball springt zur richtigen Antwort | Erkennen |
+| `pairs` | Paare finden | 6 Kartenpaare aufdecken, Deutsch und Englisch/Bild | Verbinden |
+| `monster` | Fehler-Monster | Richtige Antwort wirft den Ball, das Monster verliert Kraft und wird gefangen | schwierige Wörter |
+| `balloons` | Ballon-Alarm | Ballons mit englischen Wörtern steigen auf, den richtigen platzen lassen | schnelles Erkennen |
+| `catch` | Wort-Fänger | Hüpfi mit dem Finger nach links/rechts ziehen und das richtige Wort fangen | Erkennen mit Bewegung |
+| `soup` | Buchstabensuppe | Englische Wörter im Gitter finden und mit dem Finger markieren, Hinweis ist Deutsch | Wortbild |
+| `rescue` | Hüpfi retten | Buchstaben raten, bei Fehlern platzt einer von 7 Ballons, an denen Hüpfi schwebt | Rechtschreibung |
+| `train` | Satz-Zug | Wagen mit Wörtern in der richtigen Reihenfolge anhängen | Satzbau |
+| `detective` | Hör-Detektiv | Wort hören, das passende Bild oder deutsche Wort finden | Hören |
+
+- `LIST = [{ id, title, icon, text, usable(cards, ctx) -> '' oder kurzer Grund auf Deutsch, warum es gerade nicht geht, start(host, ctx) -> stop() }]`
+- `ctx = { cards, allCards, trouble, rng, canSpeak, speak(text), answer(card, correct), mascot(mood, size) -> SVG, world -> CSS-background, reducedMotion, finish({ right, total, caught?, title?, text? }) }`.
+  `cards` ist die gewählte Auswahl, `trouble` sind schwierige Wörter. `answer` wird je Wort und Versuch höchstens einmal gerufen. `finish` genau einmal, nach `stop()` nie.
+- `stop()` beendet alle Timer, Animationen, Listener und leert den Host.
+- Kein Zeitlimit, das etwas wegnimmt: Was durchfällt oder wegfliegt, kommt wieder. Bei Fehlern zeigt das Spiel kurz die Lösung.
+- Reine Logik (Gitter, Buchstaben, Auswahl) als exportierte, getestete Funktionen.
 
 ## Oberfläche
 Handy zuerst (360 px breit), Tippflächen ≥ 48 px, keine Querscrolls, `prefers-reduced-motion` beachten. Untere Leiste: Start, Hüpfi, Klausur, Wörter, Eltern.

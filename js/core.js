@@ -25,11 +25,93 @@
 
   function makeCard(de, en, id, extra) {
     const x = extra || {};
-    return {
+    const card = {
       id: id || makeId(), de: normalize(de), en: normalize(en),
       info: normalize(x.info || ''), year: x.year || null, lesson: normalize(x.lesson || ''),
       score: 0, right: 0, wrong: 0
     };
+    for (const f of EXTRA_FIELDS) {
+      const v = normalize(x[f]);
+      if (v) card[f] = v;   // nur setzen, wenn vorhanden
+    }
+    return card;
+  }
+
+  // ---------- Zusatzangaben in der dritten Spalte ----------
+  const EXTRA_FIELDS = ['sentence', 'translation', 'emoji'];
+  const TAG_RE = /^(satz|übersetzung|uebersetzung|bild|tipp)\s*:\s*(.*)$/i;
+  const EMOJI_MAX = 16;
+
+  /**
+   * Zerlegt die Info-Spalte: "Satz: ... | Übersetzung: ... | Bild: 🐶 | Tipp: ...".
+   * Teile ohne Tag und der Tipp landen in info; ohne jeden Tag bleibt info unverändert.
+   */
+  function parseInfo(text) {
+    const raw = String(text == null ? '' : text);
+    const out = { info: raw, sentence: '', translation: '', emoji: '' };
+    const parts = raw.split('|').map(p => p.trim());
+    if (!parts.some(p => TAG_RE.test(p.normalize('NFC')))) return out;
+    const rest = [];
+    for (const part of parts) {
+      const m = part.normalize('NFC').match(TAG_RE);
+      if (!m) { if (part) rest.push(part); continue; }
+      const tag = m[1].toLowerCase();
+      const value = normalize(m[2]);
+      if (!value) continue;
+      if (tag === 'satz') out.sentence = value;
+      else if (tag === 'tipp') rest.push(value);
+      else if (tag === 'bild') { if ([...value].length <= EMOJI_MAX) out.emoji = value; }
+      else out.translation = value;
+    }
+    out.info = rest.join(' | ');
+    return out;
+  }
+
+  /** Umkehrung von parseInfo: alle Angaben einer Karte als eine Spalte. */
+  function formatInfo(card) {
+    const parts = [];
+    const info = normalize(card.info);
+    if (info) parts.push(info);
+    if (card.sentence) parts.push('Satz: ' + normalize(card.sentence));
+    if (card.translation) parts.push('Übersetzung: ' + normalize(card.translation));
+    if (card.emoji) parts.push('Bild: ' + normalize(card.emoji));
+    return parts.join(' | ');
+  }
+
+  /**
+   * Ergänzt vorhandene Karten um Satz, Übersetzung und Bild (aus parseLines().enrich).
+   * onlyMissing: nichts Vorhandenes überschreiben. Satz und Übersetzung werden nur gemeinsam ersetzt.
+   * Gibt die Anzahl geänderter Karten zurück.
+   */
+  function applyEnrich(cards, enrich, onlyMissing) {
+    const byId = new Map((cards || []).map(c => [c.id, c]));
+    const changed = new Set();
+    for (const e of enrich || []) {
+      const card = byId.get(e.id);
+      if (!card) continue;
+      const set = (field, value) => {
+        if (card[field] === value) return;
+        if (value) card[field] = value; else delete card[field];
+        changed.add(card.id);
+      };
+      const sentence = normalize(e.sentence);
+      const translation = normalize(e.translation);
+      const emoji = normalize(e.emoji);
+      if (sentence && sentence !== card.sentence) {
+        if (!card.sentence) {
+          set('sentence', sentence);
+          if (translation) set('translation', translation);
+        } else if (!onlyMissing) {
+          set('sentence', sentence);
+          set('translation', translation);   // alte Übersetzung passt nicht zum neuen Satz
+        }
+      } else if (translation) {
+        // Gleicher oder kein Satz: Übersetzung ergänzen; ersetzen nur zusammen mit dem Satz.
+        if (!card.translation || (sentence && !onlyMissing)) set('translation', translation);
+      }
+      if (emoji && (!card.emoji || !onlyMissing)) set('emoji', emoji);
+    }
+    return changed.size;
   }
 
   const YEAR_MIN = 1, YEAR_MAX = 13;
@@ -116,6 +198,18 @@
     return a;
   }
 
+  /** Alle Antworten (klein) von Karten mit derselben Frage – sie dürfen nicht als falsch angeboten werden. */
+  function answersForPrompt(cards, card, direction) {
+    const q = questionFor(card, direction);
+    const prompt = normalize(q.prompt).toLowerCase();
+    const set = new Set([q.answer.toLowerCase()]);
+    for (const c of cards) {
+      const o = questionFor(c, direction);
+      if (normalize(o.prompt).toLowerCase() === prompt) set.add(o.answer.toLowerCase());
+    }
+    return set;
+  }
+
   /**
    * Drei Antwortmöglichkeiten (links, Mitte, rechts) für den Auswahlmodus.
    * Gibt null zurück, wenn es zu wenige verschiedene Antworten gibt.
@@ -123,7 +217,7 @@
   function pickOptions(cards, card, direction, rng) {
     const q = questionFor(card, direction);
     const others = [];
-    const seen = new Set([q.answer.toLowerCase()]);
+    const seen = answersForPrompt(cards, card, direction);
     for (const c of shuffle(cards, rng)) {
       if (c.id === card.id) continue;
       const a = questionFor(c, direction).answer;
@@ -149,7 +243,13 @@
    */
   function parseLines(text, existingCards, opts) {
     const o = opts || {};
-    const existing = new Set((existingCards || []).map(c => pairKey(c.de, c.en)));
+    const existing = new Map();
+    for (const c of existingCards || []) {
+      const k = pairKey(c.de, c.en);
+      if (!existing.has(k)) existing.set(k, c);
+    }
+    const fresh = new Map();      // in diesem Text neu angelegte Karten
+    const enrich = new Map();     // Karten-ID -> Ergänzungen
     const added = [];
     const errors = [];
     let duplicates = 0;
@@ -158,7 +258,7 @@
     const lines = String(text == null ? '' : text).replace(/^\uFEFF/, '').split(/\r?\n|\r/);
     lines.forEach((raw, i) => {
       let line = raw.trim();
-      if (!line || line.startsWith('#')) return;
+      if (!line || line.startsWith('#') || line.startsWith('```')) return;   // ``` kommt oft aus Bot-Antworten
       line = line.replace(/^[-•*]\s+/, '');   // Aufzählungszeichen aus WhatsApp-Listen
 
       const yearMatch = line.match(YEAR_RE);
@@ -193,14 +293,31 @@
         return;
       }
       const key = pairKey(de, en);
-      if (existing.has(key)) {
+      const x = parseInfo(info);
+      const old = existing.get(key);
+      if (old) {
         duplicates++;
+        const diff = {};
+        // Satz und Übersetzung gehören zusammen: ändert sich eines, kommen beide mit.
+        if ((x.sentence && x.sentence !== old.sentence) || (x.translation && x.translation !== old.translation)) {
+          if (x.sentence) diff.sentence = x.sentence;
+          if (x.translation) diff.translation = x.translation;
+        }
+        if (x.emoji && x.emoji !== old.emoji) diff.emoji = x.emoji;
+        if (Object.keys(diff).length) enrich.set(old.id, Object.assign(enrich.get(old.id) || { id: old.id }, diff));
         return;
       }
-      existing.add(key);
-      added.push(makeCard(de, en, null, { info, year, lesson }));
+      const twin = fresh.get(key);
+      if (twin) {   // doppelt im selben Text: fehlende Angaben übernehmen
+        duplicates++;
+        for (const f of EXTRA_FIELDS) if (!twin[f] && x[f]) twin[f] = x[f];
+        return;
+      }
+      const card = makeCard(de, en, null, Object.assign({}, x, { year, lesson }));
+      fresh.set(key, card);
+      added.push(card);
     });
-    return { added, duplicates, errors };
+    return { added, duplicates, errors, enrich: [...enrich.values()] };
   }
 
   /** Zusammenfassung für die Vorschau vor dem Speichern. */
@@ -246,7 +363,8 @@
         out.push(c.lesson ? 'Unit ' + c.lesson : 'Unit ohne');
       }
       let line = normalize(c.de) + ';' + normalize(c.en);
-      if (c.info) line += ';' + normalize(c.info);
+      const info = formatInfo(c);
+      if (info) line += ';' + info;
       out.push(line);
     }
     return out.join('\n');
@@ -480,8 +598,9 @@
         type = 'write';   // zu wenige Vokabeln für 3 Antworten
       }
       if (type === 'tf') {
+        const valid = answersForPrompt(pool, card, dir);
         const wrongCard = shuffle(pool, r).find(c =>
-          c.id !== card.id && questionFor(c, dir).answer.toLowerCase() !== q.answer.toLowerCase());
+          c.id !== card.id && !valid.has(questionFor(c, dir).answer.toLowerCase()));
         const truth = !wrongCard || r() < 0.5;
         const shown = truth ? q.answer : questionFor(wrongCard, dir).answer;
         questions.push({ type, dir, prompt: q.prompt, shown, truth, solution: q.answer });
@@ -550,7 +669,7 @@
   return {
     SCORE_MIN, SCORE_MAX, ROUND_LENGTH, LIVES,
     normalize, makeCard, applyAnswer, weight, pickCard, pickDirection,
-    questionFor, checkSpelling, pickOptions, parseLines, formatLines, evaluate, shuffle,
+    questionFor, checkSpelling, pickOptions, parseLines, parseInfo, formatInfo, applyEnrich, formatLines, evaluate, shuffle,
     summarize, selectForExport, filterCards, lessonsOf, NONE, YEAR_MIN, YEAR_MAX,
     mergeBundle, seededRng, isEasyCard, sentenceQuestions, recordAnswer, dayKey, weekKey, fmtDay, report, escHtml, reportTableHtml, renderReportHtml,
     QTYPES, buildExam, gradeExam, examQuestionText, renderExamHtml
