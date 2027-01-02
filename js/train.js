@@ -155,7 +155,7 @@
     if (task.retry) C.applyAnswer(card, correct);
     else if (task.practice) L.freePlayAnswer(card, correct, now);
     else L.grade(card, firstMeet ? 'new' : !correct ? 'wrong' : ui.assisted ? 'assisted' : 'right', now);
-    if (!firstMeet) state.history = C.recordAnswer(state.history, card, correct);
+    if (!firstMeet) state.history = C.recordAnswer(state.history, card, correct, now, 'train');
 
     if (correct) {
       const kind = task.practice ? 'free' : (task.retry || ui.assisted) ? 'retry' : 'training';

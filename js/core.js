@@ -449,9 +449,12 @@
   const HISTORY_MAX = 10000; // ältere Einträge werden abgeschnitten (Speicherplatz auf dem Handy)
 
   /** Hält jede beantwortete Frage fest (Zeitpunkt, Vokabel, richtig/falsch) für die Auswertung. */
-  function recordAnswer(history, card, correct, now) {
+  /** src: woher die Antwort kommt ('train', 'hop', Spiel-id), nur zum Nachsehen. */
+  function recordAnswer(history, card, correct, now, src) {
     const list = Array.isArray(history) ? history : [];
-    list.push({ t: now == null ? Date.now() : now, id: card.id, de: card.de, en: card.en, ok: !!correct });
+    const entry = { t: now == null ? Date.now() : now, id: card.id, de: card.de, en: card.en, ok: !!correct };
+    if (src) entry.src = src;
+    list.push(entry);
     if (list.length > HISTORY_MAX) list.splice(0, list.length - HISTORY_MAX);
     return list;
   }

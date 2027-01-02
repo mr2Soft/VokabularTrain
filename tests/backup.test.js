@@ -99,3 +99,38 @@ test('Riesige Listen werden begrenzt', () => {
   assert.equal(r.state.history.length, 10000);
   assert.equal(r.state.history[0].t, 50);
 });
+
+test('Spielstand als Text: hin und zurück, auch mit WhatsApp-Kopf und Umbrüchen', async () => {
+  const state = sample();
+  state.history = C.recordAnswer([], state.cards[0], false, NOW, 'match');
+  const { text, dropped } = await B.packText(state, NOW);
+  assert.equal(dropped, 0);
+  const messy = '[02.01., 14:03] Kind: ' + text.replace(/(.{70})/g, '$1\n\u200b') + '\n[02.01., 14:04] Kind: Hallo VT1';
+  for (const t of [text, messy, B.pack(state, NOW)]) {
+    const r = await B.unpackText(t);
+    assert.equal(r.ok, true, r.error);
+    assert.deepEqual(r.state, JSON.parse(JSON.stringify(state)));
+  }
+});
+
+test('Spielstand als Text: abgeschnitten, beschädigt, fremd', async () => {
+  const { text } = await B.packText(sample(), NOW);
+  const mid = text.length - 200;
+  for (const bad of ['', 'Hallo', null, text.slice(0, -20), text.slice(0, mid) + text.slice(mid + 40), 'VT1z:abc:ENDE', 'VT1j:!!:ENDE']) {
+    const r = await B.unpackText(bad);
+    assert.equal(r.ok, false);
+    assert.ok(r.error);
+  }
+});
+
+test('Spielstand als Text: zu lang, dann fehlen nur die ältesten Antworten', async () => {
+  const state = sample();
+  state.history = [];
+  for (let i = 0; i < 3000; i++) C.recordAnswer(state.history, state.cards[i % 2], i % 3 > 0, NOW + i * 7919);
+  const { text, dropped } = await B.packText(state, NOW, 8000);
+  assert.ok(text.length < 8200 && dropped > 0);
+  const r = await B.unpackText(text);
+  assert.equal(r.state.cards.length, 2);
+  assert.deepEqual(r.state.history.at(-1), state.history.at(-1));
+  assert.equal(r.state.history.length, 3000 - dropped);
+});

@@ -14,9 +14,9 @@ const real = (() => {
   return cards;
 })();
 
-test('LIST: acht Spiele mit allen Angaben', () => {
+test('LIST: neun Spiele mit allen Angaben', () => {
   assert.deepEqual(G.LIST.map(g => g.id),
-    ['pairs', 'monster', 'balloons', 'catch', 'soup', 'rescue', 'train', 'detective']);
+    ['pairs', 'match', 'monster', 'balloons', 'catch', 'soup', 'rescue', 'train', 'detective']);
   const ctx = { allCards: real, canSpeak: true };
   for (const g of G.LIST) {
     assert.ok(g.title && g.icon && g.text && typeof g.start === 'function');
@@ -125,4 +125,28 @@ test('Monster: schwierige Wörter, sonst mit den schwächsten auffüllen', () =>
   const few = G.monsterWords({ cards, allCards: cards, trouble: cards.slice(0, 1), rng: C.seededRng(1) });
   assert.ok(few.length >= 3);
   assert.equal(few[0], cards[0]);
+});
+
+test('Karten zuordnen: weniger verdeckte als offene Karten, zwei Runden mit anderen Wörtern', () => {
+  const words = G.pickWords(real, 30, C.seededRng(7));
+  assert.equal(words.length, 30);
+  const sizes = { 3: [3, 1, 1], 5: [5, 3, 2], 6: [6, 4, 2], 30: [6, 4, 4] };
+  const langs = new Set();
+  for (const [n, [open, first, second]] of Object.entries(sizes)) {
+    for (let seed = 0; seed < 40; seed++) {
+      const rounds = G.matchRounds(words.slice(0, Number(n)), C.seededRng(seed));
+      assert.deepEqual(rounds.map(r => r.hidden.length), [first, second], n);
+      for (const r of rounds) {
+        langs.add(r.openLang);
+        assert.equal(r.open.length, open);
+        assert.equal(new Set(r.open).size, open);
+        assert.ok(r.hidden.length < r.open.length);
+        assert.ok(r.hidden.every(c => r.open.includes(c)));
+        r.open.forEach((a, i) => r.open.slice(i + 1).forEach(b => assert.ok(!G.conflict(a, b))));
+      }
+      const hidden = rounds.flatMap(r => r.hidden);
+      assert.equal(new Set(hidden).size, hidden.length);
+    }
+  }
+  assert.deepEqual([...langs].sort(), ['de', 'en']);
 });

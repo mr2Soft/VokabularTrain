@@ -117,6 +117,7 @@ deshalb hat die Arbeit ihren eigenen:
   Nicht gewusst: Lösung mit Bild, Satz und Ton, später in der Runde nochmal. So kostet Bekanntes fast keine Zeit.
 - **Kontrolle am nächsten Tag** mit Buchstaben legen oder Schreiben. Danach Wiederholung wie gewohnt; beim Festigen kommen schwache und länger nicht geübte Wörter noch einmal dran (höchstens 90), am Puffertag nur noch der Rest.
 - **„Bereit“** heißt: an zwei verschiedenen Tagen gewusst (Stufe ≥ 2).
+- **„Wie fit bin ich?“** in Prozent, oben neben den Sternen und im Lernplan: einmal gewusste Wörter zählen halb, bereite ganz. Fällt ein Wort zurück, sinkt der Wert.
 - **Tagespensum** = Kontrollen von heute + offene neue Wörter geteilt durch die restlichen Lerntage. Es rechnet sich jeden Tag neu aus, ein verpasster Tag verteilt sich
   auf die übrigen. Angezeigt in Runden zu höchstens 15 Aufgaben, mit Minuten.
 - **Schneller:** Ist das Pensum fertig, bietet „Vorarbeiten“ die nächsten neuen Wörter an. „Du bist 1 Tag voraus.“
@@ -135,6 +136,7 @@ Nicht geschafft: kein Vorwurf, am Montag beginnt es neu.
 
 ## 9. Lernstand sichern
 Eine Datei mit allem (Wörter, Stufen, Verlauf, Figur). Zurückholen zeigt erst, was in der Datei steckt. Vorher legt die App selbst eine Kopie an, damit man es rückgängig machen kann.
+Dasselbe geht als Text über die Zwischenablage (WhatsApp): gepackt, mit Endmarke, damit eine halbe Nachricht auffällt.
 
 ---
 
@@ -196,12 +198,13 @@ Zustand `state.game` = `{ name:'Hüpfi', stars, earned, owned:[], worn:{color,ha
 - `line(kind, name, rng)`: kurze, freundliche deutsche Sprüche für `hello|right|wrong|close|done|back|sleep`.
 
 ## games.js → `VocabGames` und css/games.css
-Neun Spiele, jedes übt etwas anderes. Der Hüpfball bleibt in app.js, die anderen acht stehen hier. Dauer je 1 bis 3 Minuten.
+Zehn Spiele, jedes übt etwas anderes. Der Hüpfball bleibt in app.js, die anderen neun stehen hier. Dauer je 1 bis 3 Minuten.
 
 | id | Spiel | Was man tut | Übt |
 |---|---|---|---|
 | (app.js) | Hüpfball | Ball springt zur richtigen Antwort | Erkennen |
-| `pairs` | Paare finden | 6 Kartenpaare aufdecken, Deutsch und Englisch/Bild | Verbinden |
+| `pairs` | Paare finden | 6 Kartenpaare aufdecken, Deutsch und Englisch/Bild | Verbinden; zählt nie als Fehler, denn einen Platz zu vergessen heißt nicht, das Wort nicht zu kennen |
+| `match` | Karten zuordnen | Oben offene Karten, unten verdeckte in der anderen Sprache: umdrehen und zuordnen | Wissen, was es heißt; die erste Zuordnung je Wort zählt |
 | `monster` | Fehler-Monster | Richtige Antwort wirft den Ball, das Monster verliert Kraft und wird gefangen | schwierige Wörter |
 | `balloons` | Ballon-Alarm | Ballons mit englischen Wörtern steigen auf, den richtigen platzen lassen | schnelles Erkennen |
 | `catch` | Wort-Fänger | Hüpfi mit dem Finger nach links/rechts ziehen und das richtige Wort fangen | Erkennen mit Bewegung |
@@ -211,7 +214,7 @@ Neun Spiele, jedes übt etwas anderes. Der Hüpfball bleibt in app.js, die ander
 | `detective` | Hör-Detektiv | Wort hören, das passende Bild oder deutsche Wort finden | Hören |
 
 - `LIST = [{ id, title, icon, text, usable(cards, ctx) -> '' oder kurzer Grund auf Deutsch, warum es gerade nicht geht, start(host, ctx) -> stop() }]`
-- `ctx = { cards, allCards, trouble, rng, canSpeak, speak(text), answer(card, correct), mascot(mood, size) -> SVG, world -> CSS-background, reducedMotion, finish({ right, total, caught?, title?, text? }) }`.
+- `ctx = { cards, allCards, trouble, rng, canSpeak, speak(text), answer(card, correct), star() (Stern ohne Wertung), mascot(mood, size) -> SVG, world -> CSS-background, reducedMotion, finish({ right, total, caught?, title?, text? }) }`.
   `cards` ist die gewählte Auswahl, `trouble` sind schwierige Wörter. `answer` wird je Wort und Versuch höchstens einmal gerufen. `finish` genau einmal, nach `stop()` nie.
 - `stop()` beendet alle Timer, Animationen, Listener und leert den Host.
 - Kein Zeitlimit, das etwas wegnimmt: Was durchfällt oder wegfliegt, kommt wieder. Bei Fehlern zeigt das Spiel kurz die Lösung.
@@ -254,11 +257,13 @@ Eigene Inline-SVG im Stil von Hüpfi (kräftige dunkle Kontur, weiche Farben). J
 ## planner.js → `VocabPlanner`, backup.js → `VocabBackup` (beide ohne DOM)
 - test = `{ id, title, date, lessons:[], from?, goal0? }`; `from` = Starttag, `goal0` = Zahl der neuen Wörter am Starttag (Basis für Vorsprung/Rückstand; bei Änderung von Datum oder Lektionen neu gesetzt).
 - `phases(test, today) -> { learnUntil, firmDay, bufferDay }`, `phaseOf(test, today) -> 'learn'|'firm'|'buffer'|'test'|'past'`.
-- `testPlan(cards, test, now) -> { daysLeft, phase, total, ready, shaky, newLeft, percent, today:{ fresh, checks, tasks, rounds, minutes, done }, diff (Wörter: + voraus, − offen),
+- `testPlan(cards, test, now) -> { daysLeft, phase, total, ready, shaky, newLeft, percent, fit, today:{ fresh, checks, tasks, rounds, minutes, done }, diff (Wörter: + voraus, − offen),
   aheadDays, openLessons:[{lesson, n}], lessons:[{lesson, fresh, shaky, ready, total}], state:'done'|'ahead'|'ontrack'|'behind'|'past', schedule:[{day, phase, fresh, checks, minutes}] }`.
 - `nextTest(tests, now)`, `testSession(cards, test, { now, rng, canSpeak, allCards, ahead, lesson }) -> Task[]` (eine Runde, höchstens 15 Aufgaben; neue Wörter als Task mit `probe: true`).
 - `goalStatus(goal, days, now) -> { monday, done, need, reached }`, goal = `{ days, reward, weeks:{ montag:{ reached, redeemed } } }`.
 - `pack(state, now) -> string`, `unpack(text) -> { ok, state, info:{ cards, days, stars, createdAt }, error }`: prüft streng, wirft nie.
+- `packText(state, now, limit?) -> Promise<{ text, dropped }>` (höchstens 60.000 Zeichen, sonst fehlen die ältesten Antworten), `unpackText(text) -> Promise` wie `unpack`.
+- Verlaufseinträge tragen seit v8 `src` (`train`, `hop`, `practice` oder Spiel-id), nur zum Nachsehen.
 
 ## Oberfläche
 Untere Leiste ab jetzt: Start, Üben, Hüpfi, Wörter, Eltern. „Üben“ bündelt Klassenarbeit, Unit-Check, Übungen, Geschichten, Sprechen und Probe-Klausuren.

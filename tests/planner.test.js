@@ -319,3 +319,15 @@ test('Wochenziel', () => {
   assert.equal(P.goalStatus(undefined, undefined, at(2027, 1, 6)).need, 0);
   assert.equal(P.mondayOf('2027-03-28'), '2027-03-22');
 });
+
+test('fit: einmal gewusst zählt halb, 100 nur wenn alles bereit ist', () => {
+  const now = new Date(2027, 0, 4, 12).getTime();
+  const cards = boxes => boxes.map((box, i) => ({ id: 'f' + i, de: 'd' + i, en: 'e' + i, lesson: 'x', box }));
+  const t = { id: 't', title: 'A', date: '2027-01-11', lessons: ['x'] };
+  const fit = boxes => P.testPlan(cards(boxes), t, now).fit;
+  assert.equal(fit([0, 0]), 0);
+  assert.equal(fit([1, 0, 2, 5]), 62);
+  assert.equal(fit([2, 3]), 100);
+  assert.equal(fit(Array(200).fill(2).concat(1)), 99);
+  assert.equal(fit([]), 0);
+});

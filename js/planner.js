@@ -166,6 +166,8 @@
     const ready = own.filter(c => (c.box || 0) >= READY_BOX).length;
     const newLeft = own.filter(c => !(c.box > 0)).length;
     const shaky = total - ready - newLeft;
+    // Fitness: einmal gewusst zählt halb, ab Stufe READY_BOX ganz. 100 gibt es nur, wenn wirklich alles bereit ist.
+    const fit = total ? Math.floor(100 * own.reduce((sum, c) => sum + Math.min(c.box || 0, READY_BOX) / READY_BOX, 0) / total) : 0;
     const load = workload(own, test, today);
 
     let diff = 0, perDay = 0;
@@ -200,6 +202,7 @@
 
     return {
       daysLeft, phase, total, ready, shaky, newLeft,
+      fit,
       percent: total ? Math.round(100 * ready / total) : 0,
       today: summary(load),
       diff,

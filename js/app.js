@@ -239,6 +239,12 @@
 
     $('startHero').style.background = G.worldStyle(game);
     $('startStars').textContent = '⭐ ' + game.stars;
+    const fit = $('startFit');
+    fit.classList.toggle('hidden', !active);
+    if (active) {
+      fit.textContent = '🎯 ' + active.plan.fit + ' %';
+      fit.setAttribute('aria-label', 'Zu ' + active.plan.fit + ' Prozent fit für die Arbeit. Zum Lernplan');
+    }
     $('startStreak').textContent = '🔥 ' + plural(streak.count, 'Tag', 'Tage');
     if (!startLine || startLine.done !== done) {
       const kind = done ? 'done' : game.days.length ? 'back' : 'hello';
@@ -421,8 +427,15 @@
         if (!own) return;
         const now = Date.now();
         L.freePlayAnswer(own, correct, now);
-        state.history = C.recordAnswer(state.history, own, correct);
+        state.history = C.recordAnswer(state.history, own, correct, now, run.def.id);
         if (correct) run.stars += G.award(game, { kind: 'free', now });
+        save();
+        $('gameStars').textContent = '⭐ ' + game.stars;
+      },
+      /** Stern ohne Wertung: für Spiele, in denen ein Treffer nichts über das Wort sagt (Memory). */
+      star() {
+        if (!live()) return;
+        run.stars += G.award(game, { kind: 'free', now: Date.now() });
         save();
         $('gameStars').textContent = '⭐ ' + game.stars;
       },
@@ -721,6 +734,20 @@
     return wrap;
   }
 
+  /** „Wie fit bin ich?“: eine Zahl und was sie bedeutet. */
+  function fitLine(plan) {
+    const word = plan.fit >= 100 ? 'Du kannst alles!' : plan.fit >= 80 ? 'Fast geschafft!' : plan.fit >= 50 ? 'Über die Hälfte!'
+      : plan.fit >= 20 ? 'Du kommst gut voran.' : 'Jede Runde bringt dich weiter.';
+    const box = el('div', 'fit-line');
+    const bar = el('span', 'bar');
+    const fill = el('span');
+    fill.style.width = plan.fit + '%';
+    bar.appendChild(fill);
+    box.append(el('b', null, '🎯 Wie fit bin ich? ' + plan.fit + ' %'), bar,
+      el('span', 'hint', plan.ready + ' von ' + plan.total + ' Wörtern sitzen. ' + word));
+    return box;
+  }
+
   function testCard(test, now) {
     const plan = P.testPlan(state.cards, test, now);
     const box = el('div', 'test-card');
@@ -733,6 +760,7 @@
       box.appendChild(el('p', 'msg err', 'Zu diesen Lektionen gibt es keine Wörter.'));
     } else {
       const all = { ready: plan.ready, shaky: plan.shaky, fresh: plan.newLeft };
+      if (!past) box.appendChild(fitLine(plan));
       box.append(stack(all), el('p', 'test-ready', counts(all)));
       if (!past) {
         box.appendChild(el('p', 'state ' + plan.state, statusText(plan)));
@@ -915,6 +943,7 @@
     box.innerHTML = '';
     const head = button('plan-head', '📅 ' + test.title + ' · ' + daysText(plan.daysLeft), goLearn);
     box.appendChild(head);
+    box.appendChild(fitLine(plan));
     const all = today.done + today.tasks;
     if (plan.phase !== 'test') {
       const bar = el('span', 'bar');
@@ -1118,10 +1147,15 @@
   }
 
   function previewRestore(text) {
-    const r = B.unpack(text);
+    showRestore(B.unpack(text));
+  }
+
+  function showRestore(r) {
+    closeRestore();
+    $('backupMsg').classList.add('hidden');
     if (!r.ok) return flash('backupMsg', r.error + ' Nichts geändert.', true);
     restoring = r.state;
-    const rows = [['', 'Datei', 'Jetzt'],
+    const rows = [['', 'Gesichert', 'Jetzt'],
       ['Datum', r.info.createdAt ? C.fmtDay(C.dayKey(r.info.createdAt)) : 'unbekannt', C.fmtDay(C.dayKey(Date.now()))],
       ['Wörter', r.info.cards, state.cards.length],
       ['Trainingstage', r.info.days, state.game.days.length],
@@ -1135,6 +1169,40 @@
     $('restoreInfo').replaceChildren(table);
     $('restoreBox').classList.remove('hidden');
     $('restoreBox').scrollIntoView({ block: 'nearest' });
+  }
+
+  /** Spielstand als Text, zum Beispiel für WhatsApp. */
+  async function copyState() {
+    $('stateOut').classList.add('hidden');
+    try {
+      const r = await B.packText(Object.assign({}, state, { lastBackup: C.dayKey(Date.now()) }), Date.now());
+      if (!await copyText(r.text, 'stateOut')) {
+        return flash('backupMsg', 'Kopieren geht nicht automatisch. Bitte den Text im Feld markieren und kopieren.', true);
+      }
+      const done = '✓ Spielstand kopiert. Jetzt in WhatsApp einfügen und abschicken.';
+      if (r.dropped) flash('backupMsg', done + ' Er ist sehr lang, darum fehlen die ' + r.dropped + ' ältesten Antworten. Vollständig geht es mit „Sichern“.');
+      else backedUp(done);
+    } catch (e) {
+      flash('backupMsg', 'Der Spielstand ließ sich nicht kopieren. Bitte „Sichern“ benutzen.', true);
+    }
+  }
+
+  async function pasteState() {
+    closeRestore();
+    $('stateInBox').classList.remove('hidden');
+    $('stateIn').value = '';
+    try {
+      const text = await navigator.clipboard.readText();
+      if (/VT1[zj]:/.test(text)) { $('stateIn').value = text; return checkState(); }
+    } catch (e) { /* nicht erlaubt: von Hand einfügen */ }
+    $('stateIn').focus();
+    flash('backupMsg', 'Lange ins Feld tippen und „Einfügen“ wählen.');
+  }
+
+  async function checkState() {
+    const text = $('stateIn').value;
+    const r = await B.unpackText(text);
+    if ($('stateIn').value === text) showRestore(r);
   }
 
   /** Neu laden, damit alles wie bei jedem Start geprüft und ergänzt wird. */
@@ -1303,7 +1371,7 @@
     const { card, q, options } = session.current;
     const now = Date.now();
     L.freePlayAnswer(card, correct, now);
-    state.history = C.recordAnswer(state.history, card, correct);
+    state.history = C.recordAnswer(state.history, card, correct, now, session.practice ? 'practice' : 'hop');
     if (correct) G.award(state.game, { kind: 'free', now });
     save();
     session.results.push({ id: card.id, de: card.de, en: card.en, correct });
@@ -1593,12 +1661,12 @@
     $('previewBox').classList.add('hidden');
   }
 
-  async function copyText(text) {
+  async function copyText(text, fallbackId) {
     try {
       await navigator.clipboard.writeText(text);
       return true;
     } catch (e) {
-      const ta = $('promptOut');
+      const ta = $(fallbackId || 'promptOut');
       ta.value = text;
       ta.classList.remove('hidden');
       ta.focus(); ta.select();
@@ -2029,6 +2097,7 @@
   $('btnTestSave').onclick = saveTest;
   $('btnTestCancel').onclick = closeTestForm;
   $('nextTest').onclick = goLearn;
+  $('startFit').onclick = goLearn;
   $('btnGoal').onclick = saveGoal;
   $('btnBackup').onclick = downloadBackup;
   $('btnShare').onclick = shareBackup;
@@ -2036,6 +2105,10 @@
   $('btnRestoreOk').onclick = doRestore;
   $('btnRestoreCancel').onclick = () => { closeRestore(); flash('backupMsg', 'Abgebrochen. Nichts geändert.'); };
   $('btnUndo').onclick = undoRestore;
+  $('btnStateCopy').onclick = copyState;
+  $('btnStatePaste').onclick = pasteState;
+  $('stateIn').addEventListener('input', () => { if ($('stateIn').value.includes(':ENDE')) checkState(); });
+  $('btnStateCheck').onclick = checkState;
 
   $('btnExamCreate').onclick = createExam;
   $('btnExamGrade').onclick = gradeExamNow;

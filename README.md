@@ -121,7 +121,9 @@ Beim ersten Mal fragt das Handy nach dem Mikrofon: **Zulassen** antippen. Aufneh
 
 - **Hüpfball:** 10 Fragen, 3 Leben, Hüpfi springt zur Antwort.
 - **Üben:** wie Hüpfball, aber ohne Leben; falsche Wörter kommen öfter.
-- **Paare finden, Fehler-Monster, Ballon-Alarm, Wort-Fänger, Buchstabensuppe, Hüpfi retten, Satz-Zug, Hör-Detektiv.**
+- **Paare finden** ist das klassische Memory. Es gibt Sterne, zählt aber nie als Vokabelfehler.
+- **Karten zuordnen:** oben offene Karten, unten verdeckte in der anderen Sprache. Umdrehen und zuordnen, das zählt für den Lernstand.
+- **Fehler-Monster, Ballon-Alarm, Wort-Fänger, Buchstabensuppe, Hüpfi retten, Satz-Zug, Hör-Detektiv.**
   Passt ein Spiel gerade nicht (zu wenige Wörter, keine Stimme), ist es ausgegraut und nennt den Grund.
 
 Freies Spielen ändert keine Lernstufen. Ein Fehler macht das Wort heute fällig.
@@ -191,6 +193,9 @@ Unter **Eltern → Sicherung**:
   **Teilen** erscheint, wenn das Handy Dateien teilen kann (manche nur als `.json.txt`; auch die lässt sich zurückholen).
 - **Zurückholen** zeigt erst, was in der Datei steckt (Datum, Wörter, Trainingstage, Sterne), neben dem jetzigen Stand.
   Nach der Bestätigung hebt die App den alten Stand auf; **Rückgängig** holt ihn wieder.
+- **Spielstand kopieren** legt alles als Text in die Zwischenablage, zum Beispiel für WhatsApp. **Spielstand einfügen** liest so eine
+  Nachricht auf einem anderen Gerät ein: erst der Vergleich, dann die Bestätigung, auch hier mit **Rückgängig**.
+  Der Text enthält den ganzen Lernstand, also nur an Personen schicken, die ihn sehen dürfen.
 - Ist die letzte Sicherung älter als 14 Tage, erinnert die App freundlich.
 
 ## Probe-Klausur

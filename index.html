@@ -21,6 +21,7 @@
   <div class="hero" id="startHero">
     <div class="hero-top">
       <span class="pill" id="startStars"></span>
+      <button type="button" class="pill hidden" id="startFit"></button>
       <span class="pill" id="startStreak"></span>
     </div>
     <p class="bubble" id="startBubble"></p>
@@ -355,9 +356,17 @@
     <button type="button" class="btn primary wide" id="btnBackup">💾 Sichern</button>
     <button type="button" class="btn soft wide hidden" id="btnShare">📤 Teilen</button>
     <label class="btn soft wide filebtn">📂 Zurückholen<input type="file" id="restoreFile" accept=".json,.txt,application/json,text/plain"></label>
+    <h3>Als Text, zum Beispiel für WhatsApp</h3>
+    <button type="button" class="btn soft wide" id="btnStateCopy">📋 Spielstand kopieren</button>
+    <textarea id="stateOut" class="state-text hidden" readonly aria-label="Spielstand zum Kopieren"></textarea>
+    <button type="button" class="btn soft wide" id="btnStatePaste">📥 Spielstand einfügen</button>
+    <div id="stateInBox" class="hidden">
+      <textarea id="stateIn" class="state-text" autocomplete="off" spellcheck="false" aria-label="Spielstand hier einfügen" placeholder="Hier die ganze Nachricht einfügen"></textarea>
+      <button type="button" class="btn soft wide" id="btnStateCheck">Prüfen</button>
+    </div>
     <div id="restoreBox" class="preview hidden">
       <div id="restoreInfo" class="table-wrap"></div>
-      <p><b>Den jetzigen Stand durch die Datei ersetzen?</b></p>
+      <p><b>Den jetzigen Stand auf diesem Gerät ersetzen?</b></p>
       <div class="row">
         <button type="button" class="btn good" id="btnRestoreOk">Ja, ersetzen</button>
         <button type="button" class="btn soft" id="btnRestoreCancel">Abbruch</button>

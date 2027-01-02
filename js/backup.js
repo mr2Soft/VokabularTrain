@@ -82,7 +82,7 @@
     return out;
   }
 
-  const HISTORY = { t: v => num(v, 0, 1e15), id: short, de: v => str(v, 300), en: v => str(v, 300), ok: bool };
+  const HISTORY = { t: v => num(v, 0, 1e15), id: short, de: v => str(v, 300), en: v => str(v, 300), ok: bool, src: v => str(v, 20) };
 
   const strings = list(short, 2000);
   const STATE = {
@@ -160,5 +160,78 @@
     }
   }
 
-  return { pack, unpack, MAX_TEXT, VERSION };
+  // ---------- Spielstand als Text (Zwischenablage, WhatsApp) ----------
+  // Aufbau: Hinweiszeile, dann VT1z:<gzip, base64>:ENDE (VT1j = ungepackt, für alte Browser).
+  // Drumherum darf alles stehen (Name und Uhrzeit aus WhatsApp), Umbrüche im Block stören nicht.
+  const MAX_CHARS = 60000;    // WhatsApp nimmt gut 65.000 Zeichen je Nachricht
+
+  function toBase64(bytes) {
+    let s = '';
+    for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+    return btoa(s);
+  }
+  const fromBase64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+
+  async function gzip(text) {
+    return new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+  }
+  async function gunzip(bytes) {
+    const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+    const decoder = new TextDecoder();
+    let out = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return out + decoder.decode();
+      out += decoder.decode(value, { stream: true });
+      if (out.length > MAX_TEXT) { reader.cancel().catch(() => {}); throw new Error('zu groß'); }
+    }
+  }
+
+  async function encode(json) {
+    if (typeof CompressionStream === 'function') return 'VT1z:' + toBase64(await gzip(json)) + ':ENDE';
+    return 'VT1j:' + toBase64(new TextEncoder().encode(json)) + ':ENDE';
+  }
+
+  /**
+   * Spielstand als Text -> { text, dropped }. Passt er nicht in eine Nachricht, fehlen die ältesten Antworten
+   * (dropped = wie viele); Wörter und Lernstufen sind immer vollständig.
+   */
+  async function packText(state, now, limit) {
+    const max = limit || MAX_CHARS;
+    const all = Array.isArray(state.history) ? state.history : [];
+    let keep = all.length;
+    for (;;) {
+      const part = keep < all.length ? Object.assign({}, state, { history: keep ? all.slice(-keep) : [] }) : state;
+      const block = await encode(pack(part, now));
+      if (block.length <= max || !keep) {
+        return { text: 'Vokabeltrainer-Spielstand. Ganzen Text kopieren, in der App: Eltern, Sicherung, Spielstand einfügen.\n\n' + block,
+          dropped: all.length - keep };
+      }
+      keep = keep > 50 ? Math.floor(keep * 0.8) : 0;
+    }
+  }
+
+  /** Wie unpack, versteht aber auch den Text aus packText. */
+  async function unpackText(text) {
+    const fail = error => ({ ok: false, state: null, info: null, error });
+    if (typeof text !== 'string' || !text.trim()) return fail('Da ist noch kein Text.');
+    if (text.length > MAX_TEXT) return fail('Der Text ist zu lang für einen Spielstand.');
+    const start = text.search(/VT1[zj]:/);
+    if (start < 0) {
+      return text.trim().startsWith('{') ? unpack(text.trim()) : fail('Das ist kein Spielstand vom Vokabeltrainer.');
+    }
+    const end = text.indexOf(':ENDE', start);
+    if (end < 0) return fail('Der Spielstand ist nicht vollständig. Bitte die ganze Nachricht kopieren.');
+    try {
+      const bytes = fromBase64(text.slice(start + 5, end).replace(/[^A-Za-z0-9+/=]/g, ''));
+      if (text[start + 3] === 'z' && typeof DecompressionStream !== 'function') {
+        return fail('Dieser Browser ist zu alt für den Spielstand als Text. Bitte die Datei benutzen.');
+      }
+      return unpack(text[start + 3] === 'z' ? await gunzip(bytes) : new TextDecoder().decode(bytes));
+    } catch (e) {
+      return fail('Der Spielstand ist beschädigt. Bitte die ganze Nachricht noch einmal kopieren.');
+    }
+  }
+
+  return { pack, unpack, packText, unpackText, MAX_TEXT, VERSION };
 });
