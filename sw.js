@@ -1,12 +1,12 @@
 // Offline-Cache: die App funktioniert auch ohne Netz, sobald sie einmal geladen wurde.
 // Die Vokabeln liegen im localStorage und werden vom Cache nicht berührt.
 // Bei jeder Änderung an einer der Dateien die Nummer erhöhen, sonst behält das Handy die alte Fassung.
-const CACHE = 'vokabel-huepfball-v5';
+const CACHE = 'vokabel-huepfball-v6';
 const FILES = [
   './', './index.html', './manifest.json', './icon.svg',
   './css/app.css', './css/games.css',
   './js/core.js', './js/learn.js', './js/game.js', './js/games.js', './js/train.js', './js/app.js',
-  './js/bundles.js', './js/extras.js', './js/prompts.js', './js/sentences.js'
+  './js/bundles.js', './js/extras.js', './js/prompts.js', './js/sentences.js', './js/speak.js'
 ];
 self.addEventListener('install', e => {
   self.skipWaiting();
@@ -20,5 +20,7 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
+  // Nur normale Abrufe der App; blob: (eigene Aufnahme) und alles andere bleibt unangetastet.
+  if (e.request.method !== 'GET' || !/^https?:/.test(e.request.url)) return;
   e.respondWith(caches.match(e.request, { cacheName: CACHE }).then(r => r || fetch(e.request)));
 });

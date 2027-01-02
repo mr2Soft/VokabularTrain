@@ -79,6 +79,44 @@ Ablauf je Wort oder Satz: **Hören → Aufnehmen → Vergleichen → Selbst eins
 ## 5. Für Eltern
 Eigener Bereich mit der bisherigen Auswertung plus: Wörter je Lernstufe, heute fällig, Trainingstage. Dazu Einstellungen.
 
+## 6. Übungen zur Unit (Grammatik, Bilder, Hören)
+
+Aufgabentypen, wie sie im Arbeitsheft der 5. Klasse vorkommen, mit eigenen Sätzen und eigenen Zeichnungen (nichts aus dem Buch übernommen).
+Ziel ist jeweils ein „Ich kann …“. Viele Aufgaben werden aus Bilddaten erzeugt und sind deshalb jedes Mal anders.
+
+| id | Ich kann … | Aufgaben |
+|---|---|---|
+| `be` | am, is und are richtig einsetzen | Lücke, Is/Are-Fragen, Kurzantworten (Yes, it is.) |
+| `not` | sagen, dass etwas nicht stimmt | That's wrong! Falschen Satz zum Bild mit 'm not, isn't, aren't berichtigen |
+| `where` | sagen, wo etwas ist | Where's the cat? on, under, in, behind, next to, in front of |
+| `there` | ein Zimmer beschreiben | there is/there are zum Bild, zwei Bilder vergleichen |
+| `wh` | Who, What und Where benutzen | Fragewort einsetzen, Frage und Antwort verbinden |
+| `order` | Fragen richtig bauen | Wörter ordnen |
+| `talk` | ein Gespräch führen | Dialog ergänzen, Zeile für Zeile |
+| `family` | eine Familie beschreiben | Stammbaum: Who is …? She's his aunt. |
+| `house` | die Räume benennen | Haus im Querschnitt: Raum schreiben, Who is in the kitchen? |
+| `have` | have und has benutzen | Lücke |
+| `verbs` | he/she/it mit -s und do/does benutzen | Lücke, Fragen |
+| `plural` | die Mehrzahl bilden | one box, two boxes; shelf, shelves |
+| `poss` | my, your, his, her, our, their benutzen | Lücke |
+| `listen` | genau zuhören | Hören und im Bild antippen; kurze Werbung hören und Bild wählen |
+| `me` | erzählen, wie ich wohne | Eigene Sätze aus Bausteinen wählen, vorlesen lassen, aufnehmen (nichts wird gespeichert) |
+
+- Jede Übung: erst eine Merkkarte mit Regel und 2 Beispielen, dann 8 Aufgaben, von Antippen zu Schreiben. Fehler: Lösung mit kurzer Regel zeigen, später nochmal.
+- **Unit-Check:** 14 gemischte Aufgaben, am Ende je Thema „Ich kann …“ mit ✓ oder „nochmal üben“ und direktem Sprung in die Übung.
+- Geschichten (`stories`): eigene kurze Geschichten zum Lesen und Anhören, danach Verständnisfragen.
+
+## 7. Klassenarbeits-Planer
+Datum und Lektionen eintragen. Die App rechnet aus, wie viele neue Wörter pro Tag nötig sind, und zeigt „auf Kurs“ oder „heute etwas mehr“.
+In den letzten 3 Tagen kommen alle Wörter der Arbeit noch einmal dran, schwache zuerst. „Bereit“ heißt: an zwei verschiedenen Tagen gewusst (Stufe ≥ 2).
+
+## 8. Wochenziel mit eigener Belohnung
+Eltern und Kind legen Trainingstage pro Woche und eine Belohnung fest. Der Start zeigt den Stand. Geschafft: Hüpfi feiert, die Eltern haken die Belohnung ab.
+Nicht geschafft: kein Vorwurf, am Montag beginnt es neu.
+
+## 9. Lernstand sichern
+Eine Datei mit allem (Wörter, Stufen, Verlauf, Figur). Zurückholen zeigt erst, was in der Datei steckt. Vorher legt die App selbst eine Kopie an, damit man es rückgängig machen kann.
+
 ---
 
 # Technische Vorgaben
@@ -133,7 +171,7 @@ Zustand `state.game` = `{ name:'Hüpfi', stars, earned, owned:[], worn:{color,ha
 - `STAGES`, `stageOf(earned) -> { index, name, min, next, progress }`
 - `ITEMS = [{ id, slot, name, price, ... }]`, `buy(game, id) -> {ok, reason}`, `wear(game, id)` (nochmal antippen zieht Hut/Extra aus). Mindestens 8 Farben, 9 Hüte, 7 Extras, 6 Welten, Preise 0 bis 250.
 - `streak(days, now) -> { count, active }`: count = Trainingstage der laufenden Serie, Lücke von höchstens einem Tag erlaubt; heute noch nicht trainiert bricht sie nicht.
-- `BADGES = [{ id, icon, name, text }]`, `checkBadges(game, stats, now) -> neue Badges`; stats = `{ mastered, started, tamed, days, streak, earned }`.
+- `BADGES = [{ id, icon, name, text }]`, `checkBadges(game, stats, now) -> neue Badges`; stats = `{ mastered, started, tamed, days, streak, earned, spoken }`.
 - `renderMascot(game, { mood, size }) -> SVG-String` (viewBox 0 0 200 200, mood `idle|happy|sad|think|sleep`). `worldStyle(game) -> CSS-background`.
   Nur inline-SVG, keine externen Dateien. IDs in Verläufen pro Aufruf eindeutig. Name und Nutzertext nie ungeprüft einsetzen.
 - `line(kind, name, rng)`: kurze, freundliche deutsche Sprüche für `hello|right|wrong|close|done|back|sleep`.
@@ -167,7 +205,39 @@ Neun Spiele, jedes übt etwas anderes. Der Hüpfball bleibt in app.js, die ander
 - `createRecorder({ maxMs: 8000 })` → `{ supported, start(), stop() -> {url, ms}|null, play(), dispose() }`. getUserMedia erst beim Tippen auf Aufnehmen,
   Mikrofon nach jeder Aufnahme freigeben (sonst wird auf Android die Wiedergabe leise), Blob-URLs immer widerrufen, Aufnahme beim Ausblenden der Seite beenden.
   MIME per `MediaRecorder.isTypeSupported` wählen (webm/opus, mp4). Fehler als `{ error: 'denied'|'nomic'|'failed' }`.
-- `panel(host, { text, de, emoji, tip, canSpeak, speak(text, onend), recorder, onRated(rating), compact })` zeichnet den Ablauf; gibt `stop()` zurück.
+- `panel(host, { text, de, emoji, tip, canSpeak, speak(text, { rate, onend }), hush(), recorder, onRecorded(), onRated(rating), compact })` zeichnet den Ablauf; gibt `stop()` zurück.
+
+## scene.js → `VocabScene` und Zeichnungen
+Eigene Inline-SVG im Stil von Hüpfi (kräftige dunkle Kontur, weiche Farben). Jede Funktion gibt einen SVG-String zurück, IDs in Verläufen eindeutig. Keine Fremdtexte einsetzen.
+- `THINGS = { cat:{ en, plural, de, colors? }, ... }`: cat, dog, ball, box, bed, table, chair, sofa, lamp, cupboard, shelf, book, bag, bin, window, mirror, hat, phone, tablet, pencil, bike, pillow, carpet, fridge, door, plant, pizza, cake, house, robot.
+- `COLORS = { red:{de,hex}, blue, green, yellow, orange, black, white, purple }`
+- `item(thing, { color, size })`: ein Ding allein.
+- `RELS = ['on','under','in','behind','next to','in front of']`, `place(thing, rel, base, { color, baseColor })`: Lage eindeutig erkennbar. `PLACES = [{ thing, rel, base }]` listet alle gut gezeichneten Kombinationen (mindestens 24, jede Lage mindestens 3-mal).
+- `room(spec)`; `spec = { wall, objects:[{ id, thing, color, n, rel, base }] }` (`rel/base` nur, wenn das Ding an einem anderen Ding liegt; `n` 1 bis 3). Jedes Objekt liegt in `<g data-id="...">` mit unsichtbarer, großer Tippfläche.
+- `randomRoom(rng, { count }) -> spec`: immer überlappungsfrei und wahr, jede Sorte höchstens einmal (mit n). `variant(spec, rng) -> { spec, changes }`: zweites Bild mit 2 bis 4 Unterschieden (Farbe, Anzahl).
+- `ROOMS = [{ id, en, de }]`: attic, bedroom, bathroom, living room, dining room, kitchen, hall, garden. `house({ highlight, who:{ roomId:[personOderTier] } })`, Räume als `<g data-room="...">`.
+- `PEOPLE = { id:{ name, age:'child'|'adult'|'old', gender:'f'|'m', ... } }` (10 eigene Figuren, verschieden aussehend), `face(personId, { size })`.
+- `TREES`: 2 Stammbäume `{ people:{ id:{ parents:[], partner } }, me }`, `family(tree, { highlight })`, `relation(tree, from, to) -> 'mum'|'dad'|'sister'|'brother'|'grandma'|'grandpa'|'aunt'|'uncle'|'cousin'|'partner'|null` (was `to` für `from` ist).
+
+## practice.js → `VocabPractice` (Logik und Oberfläche) und css/practice.css
+- `TOPICS = [{ id, title, can, icon, rule:{ text, examples:[[en,de]] } }]` in der Reihenfolge der Tabelle oben.
+- `tasks(topicId, { rng, count, canSpeak }) -> Task[]`, `check({ rng, canSpeak }) -> Task[]` (14 gemischt).
+  Task = `{ type:'choice'|'type'|'build'|'match'|'tap'|'dialog', topic, ask (deutsche Anweisung), svg?, text?, say?, options?, correctIndex?, answer?, accept?:[], tiles?, pairs?, target?, hint, why }`.
+- `accepts(task, input)`: Groß/Klein, Apostroph-Arten, Endzeichen egal; Kurz- und Langform gelten beide (`isn't`/`is not`, `She's`/`She is`).
+- `start({ host, topic|'check', state, canSpeak, speak, save, award(), openTopic(id), speakPanel, onExit }) -> stop()`.
+  Ergebnis in `state.practice[topicId] = { rounds, right, total, best (Prozent), last (Tag) }`. Vokabel-Stufen und Verlauf bleiben unberührt.
+- `status(state) -> [{ id, title, can, icon, best, level:'new'|'started'|'good' }]`, good ab 80 %. `suggest(state) -> topicId`.
+
+## stories.js → `VocabStories`
+- `LIST = [{ id, title, icon, level:1|2, scenes:[{ emoji, lines:[{ who?, en, de }] }], words:{ en:de }, questions:[{ type:'tf'|'choice', q, options?, answer, why }], order:[satz...] }]`, 6 Geschichten.
+- `start({ host, story, state, canSpeak, speak, save, award(), onExit }) -> stop()`. `state.stories[id] = { read, best, last }`.
+
+## planner.js → `VocabPlanner`, backup.js → `VocabBackup` (beide ohne DOM)
+- `testPlan(cards, test, now) -> { daysLeft, total, ready, started, newLeft, newPerDay, percent, state:'done'|'ontrack'|'more'|'past' }`, test = `{ id, title, date, lessons:[] }`. `nextTest(tests, now)`.
+- `testSession(cards, test, { now, size, rng, canSpeak, allCards }) -> Task[]` über `learn.buildSession` (neue Optionen `newPerDay`, `alsoDue`).
+- `goalStatus(goal, days, now) -> { monday, done, need, reached }`, goal = `{ days, reward, weeks:{ montag:{ reached, redeemed } } }`.
+- `pack(state, now) -> string`, `unpack(text) -> { ok, state, info:{ cards, days, stars, createdAt }, error }`: prüft streng, wirft nie.
 
 ## Oberfläche
+Untere Leiste ab jetzt: Start, Üben, Hüpfi, Wörter, Eltern. „Üben“ bündelt Klassenarbeit, Unit-Check, Übungen, Geschichten, Sprechen und Probe-Klausuren.
 Handy zuerst (360 px breit), Tippflächen ≥ 48 px, keine Querscrolls, `prefers-reduced-motion` beachten. Untere Leiste: Start, Hüpfi, Klausur, Wörter, Eltern.

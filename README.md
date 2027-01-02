@@ -58,6 +58,23 @@ Unter der Runde: **Reise** (jede Lektion ist eine Station, Antippen trainiert ge
 
 Vorlesen nutzt die englische Stimme des Geräts. Gibt es keine, läuft alles ohne Ton weiter.
 
+## Sprechen mit Selbstkontrolle
+
+Unter **Spiele** liegt ganz oben **🎤 Sprech-Studio**: eine Runde mit bis zu 6 Wörtern und Sätzen.
+
+1. **Hören:** 🔊 spielt das Vorbild, 🐢 langsam.
+2. **Aufnehmen:** großen Knopf antippen, sprechen, nochmal antippen (nach 8 Sekunden stoppt er selbst).
+3. **Vergleichen:** Die App spielt erst das Vorbild, dann die eigene Stimme. Beides lässt sich wiederholen.
+4. **Einschätzen:** „Klingt gut“, „Fast“ oder „Übe ich nochmal“ (dann kommt es am Ende nochmal).
+
+Für jedes geübte Wort gibt es einen Stern (zählt zu den 20 Sternen am Tag aus dem freien Spiel), egal wie die
+Einschätzung ausfällt. Lernstufen und Richtig/Falsch-Zähler ändern sich nicht. Beim Vorstellen neuer Wörter im
+Training gibt es dafür den freiwilligen Knopf **🎤 Nachsprechen**.
+
+Beim ersten Mal fragt das Handy nach dem Mikrofon: **Zulassen** antippen. Aufnehmen geht nur über eine sichere Adresse
+(https, z. B. GitHub Pages). Ohne Mikrofon heißt es: hören, laut nachsprechen, einschätzen.
+**Aufnahmen bleiben nur im Arbeitsspeicher, werden nie gespeichert und nie verschickt.**
+
 ## Spiele
 
 - **Hüpfball:** 10 Fragen, 3 Leben, Hüpfi springt zur Antwort.
@@ -115,9 +132,9 @@ Jede `id` wird auf einem Gerät genau einmal übernommen. Gelöschte Wörter kom
 
 ## Für Eltern
 
-Unter **Eltern**: heute fällige Wörter, Trainingstage, Wörter je Lernstufe, Antworten pro Tag und Woche, häufigste
+Unter **Eltern**: heute fällige Wörter, Trainingstage, wie oft laut gesprochen wurde, Wörter je Lernstufe, Antworten pro Tag und Woche, häufigste
 Fehlerwörter und ein druckbarer Bericht. In den Einstellungen: Länge der Runde, Ton und **Lernfortschritt zurücksetzen**
-(löscht Lernstufen, Zähler und Verlauf; Wörter, Hüpfi, Sterne, Kleiderschrank und Abzeichen bleiben).
+(löscht Lernstufen, Zähler, Verlauf und die Sprech-Einschätzungen; Wörter, Hüpfi, Sterne, Kleiderschrank und Abzeichen bleiben).
 
 Alles liegt nur im Browser dieses Geräts (`localStorage`). Wer die Browserdaten löscht, verliert den Lernstand;
 die Wörter kann man vorher exportieren. Sind die gespeicherten Daten unlesbar, hebt die App eine Kopie auf und startet neu.
@@ -129,6 +146,6 @@ Unter **Klausur** gibt es vorgegebene Klausuren und eigene aus der Auswahl: Eint
 ## Technik (kurz)
 
 - Reine Web-App ohne Build: `index.html`, `css/`, `js/`. Logik ohne Oberfläche in `core.js`, `learn.js`, `game.js`;
-  Oberfläche in `app.js`, `train.js`, `games.js`.
+  Oberfläche in `app.js`, `train.js`, `games.js`; Sprechen in `speak.js`.
 - Offline nach dem ersten Laden (`sw.js`, `manifest.json`).
 - Tests für die Logik: `npm test`.

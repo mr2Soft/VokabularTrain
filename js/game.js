@@ -117,6 +117,7 @@
     else g.free.count = count(g.free.count);
     if (!isObj(g.badges)) g.badges = {};
     g.tamed = count(g.tamed);
+    g.spoken = count(g.spoken);
     return g;
   }
 
@@ -211,6 +212,8 @@
     badge('days30', '🏅', 'Dauerhüpfer', 'An 30 Tagen trainiert.', 'days', 30),
     badge('streak5', '🔥', 'Serie', '5 Trainingstage in Folge.', 'streak', 5),
     badge('tamed5', '👾', 'Monsterfänger', '5 Fehlerwörter geknackt.', 'tamed', 5),
+    badge('spoken10', '🎤', 'Mutig gesprochen', '10 Mal laut geübt.', 'spoken', 10),
+    badge('spoken50', '📣', 'Sprachprofi', '50 Mal laut geübt.', 'spoken', 50),
     badge('legend', '👑', 'Legende', 'Die höchste Stufe erreicht.', 'earned', STAGES[STAGES.length - 1].min)
   ];
 
