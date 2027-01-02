@@ -31,21 +31,29 @@
       tamed: game.tamed,
       days: game.days,
       streak: G.streak(game.days, now),
-      earned: game.earned
+      earned: game.earned,
+      spoken: game.spoken
     }, now);
   }
 
   let run = null;
 
+  /** Sprechfeld schließen: Mikrofon frei, Aufnahme verworfen. */
+  function closePanel() {
+    if (run && run.closePanel) run.closePanel();
+    if (run) run.closePanel = null;
+  }
+
   function stop() {
     if (!run) return;
     clearTimeout(run.timer);
+    closePanel();
     run.env.host.innerHTML = '';
     run = null;
   }
 
   /**
-   * env: { host, tasks, state, countsDay, canSpeak(), speak(text), save(), onExit() }
+   * env: { host, tasks, state, countsDay, canSpeak(), speak(text, opts), hush(), save(), spoken(card), rated(card, rating), onExit() }
    */
   function start(env) {
     stop();
@@ -79,6 +87,7 @@
 
   function showTask() {
     clearTimeout(run.timer);
+    closePanel();
     if (run.i >= run.tasks.length) return finish();
     const { env } = run;
     const task = run.tasks[run.i];
@@ -194,6 +203,52 @@
     return box;
   }
 
+  /** Freiwilliges Nachsprechen auf der Vorstellungs-Karte. Ändert keine Lernstufe. */
+  function speakOffer(ui) {
+    const S = window.VocabSpeak;
+    const card = ui.card;
+    const text = S && S.spokenWord(card);
+    if (!text) return;
+    const box = el('div', 'sp-inline');
+    const open = button('btn soft wide sp-open', '🎤 Nachsprechen', () => {
+      open.remove();
+      const env = run.env;
+      const recorder = S.createRecorder();
+      let counted = false;
+      const count = () => {
+        if (counted) return;
+        counted = true;
+        run.stars += env.spoken(card);
+        ui.stars.textContent = '⭐ ' + env.state.game.stars;
+      };
+      const mount = () => {
+        run.closePanel = S.panel(box, {
+          text, compact: true, tip: S.soundTip(text, card.info),
+          canSpeak: env.canSpeak(), speak: env.speak, hush: env.hush, recorder,
+          onRecorded: count,
+          onState(state) { ui.mood(state === 'recording' ? 'think' : state === 'recorded' ? 'happy' : 'idle'); },
+          onRated(rating) {
+            count();
+            env.rated(card, rating);
+            closePanel();
+            box.innerHTML = '';
+            if (rating === 'again') {
+              box.appendChild(el('p', 'banner', 'Alles klar, gleich nochmal!'));
+              mount();
+            } else {
+              ui.mood('happy');
+              box.appendChild(el('p', 'banner', '🎤 Gut geübt!'));
+            }
+          }
+        });
+        box.scrollIntoView({ block: 'nearest' });
+      };
+      mount();
+    });
+    box.appendChild(open);
+    ui.body.appendChild(box);
+  }
+
   function options(ui, list, correctIndex) {
     const box = el('div', 'options');
     list.forEach((text, i) => {
@@ -231,6 +286,7 @@
       }
       if (card.info) box.appendChild(el('p', 'hint', '💡 ' + card.info));
       ui.body.appendChild(box);
+      speakOffer(ui);
       ui.body.appendChild(button('btn primary wide', 'Gemerkt – weiter', next));
       run.env.speak(L.typeTarget(card));
     },

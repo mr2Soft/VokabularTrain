@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const C = window.VocabCore, L = window.VocabLearn, G = window.VocabGame;
-  const T = window.VocabTrain;
+  const T = window.VocabTrain, S = window.VocabSpeak;
   const { el, button } = T;
   const KEY = 'vokabel-huepfball.v1';
 
@@ -72,16 +72,42 @@
     else synth.onvoiceschanged = pickVoice;
   }
   const canSpeak = () => !!(voice && state.settings.sound);
-  function speak(text) {
-    if (!canSpeak() || !text) return;
+  // Laufende Ansage: ihr Ende-Rückruf kommt genau einmal, auch bei Fehler, Abbruch oder wenn "end" ausbleibt.
+  let speech = null;   // { utterance, onend, timer }
+  function endSpeech() {
+    const s = speech;
+    speech = null;
+    if (!s) return;
+    clearTimeout(s.timer);
+    if (s.onend) setTimeout(s.onend, 0);
+  }
+  function hush() {
+    if (synth) { try { synth.cancel(); } catch (e) { /* egal */ } }
+    endSpeech();
+  }
+  /** opts: { rate, onend } (beides wahlweise) */
+  function speak(text, opts) {
+    const o = opts || {};
+    endSpeech();
+    const skip = () => { if (o.onend) setTimeout(o.onend, 0); };
+    if (!canSpeak() || !text) return skip();
     try {
       synth.cancel();
       const u = new SpeechSynthesisUtterance(String(text));
       u.voice = voice;
       u.lang = voice.lang;
-      u.rate = 0.9;
+      u.rate = o.rate || 0.9;
+      // Die Ansage mit aufheben, sonst verschluckt Chrome manchmal das "end".
+      const mine = { utterance: u, onend: o.onend, timer: null };
+      const done = () => { if (speech === mine) endSpeech(); };
+      u.onend = done;
+      u.onerror = done;
+      speech = mine;
+      mine.timer = setTimeout(done, Math.min(20000, 2500 + String(text).length * 130 / u.rate));
       synth.speak(u);
-    } catch (e) { /* ohne Ton weiter */ }
+    } catch (e) {
+      if (speech) endSpeech(); else skip();
+    }
   }
 
   // ---------- Bereiche ----------
@@ -285,10 +311,26 @@
     if (!tasks.length) return;
     show('viewTrain');
     T.start({
-      host: $('viewTrain'), tasks, state, canSpeak, speak, save,
+      host: $('viewTrain'), tasks, state, canSpeak, speak, hush, save, spoken: noteSpoken, rated: noteRating,
       countsDay: !extra || nothingDue,
       onExit: goHome
     });
+  }
+
+  // ---------- Sprechen: ein Stern je geübtem Wort, Lernstufe und Statistik bleiben ----------
+  const ownCard = card => state.cards.find(c => c.id === card.id);
+  function noteSpoken(card) {
+    if (!ownCard(card)) return 0;
+    state.game.spoken++;
+    const stars = G.award(state.game, { kind: 'free', now: Date.now() });
+    save();
+    return stars;
+  }
+  function noteRating(card, rating) {
+    const own = ownCard(card);
+    if (!own) return;
+    S.recordSpoken(own, rating, Date.now());
+    save();
   }
 
   // ---------- Spiele ----------
@@ -305,6 +347,13 @@
       rng: Math.random,
       canSpeak: canSpeak(),
       speak,
+      hush,
+      spoken(card) {
+        if (!live()) return;
+        run.stars += noteSpoken(card);
+        $('gameStars').textContent = '⭐ ' + game.stars;
+      },
+      rated(card, rating) { if (live()) noteRating(card, rating); },
       answer(card, correct) {
         if (!live()) return;
         const own = state.cards.find(c => c.id === card.id);
@@ -331,6 +380,7 @@
     if (!gameRun) return;
     const stop = gameRun.stop;
     gameRun = null;
+    hush();
     if (typeof stop === 'function') {
       try { stop(); } catch (e) { console.error(e); }
     }
@@ -384,13 +434,15 @@
     grid.innerHTML = '';
     const cards = pool();
     const ctx = gameContext(cards, null);
-    const tile = (icon, title, text, reason, onClick) => {
-      const b = button('game-tile', null, onClick);
+    const tile = (icon, title, text, reason, onClick, extra) => {
+      const b = button('game-tile' + (extra || ''), null, onClick);
       b.append(el('span', 'icon', icon), el('b', null, title), el('span', 'hint', reason || text));
       b.disabled = !!reason;
       grid.appendChild(b);
     };
     const empty = cards.length ? '' : 'Keine Wörter ausgewählt';
+    const sp = S.GAME;
+    tile(sp.icon, sp.title, sp.text, sp.usable(cards), () => startGame(sp), ' featured');
     tile('🏀', 'Hüpfball', '10 Fragen, 3 Leben', empty, () => startRound(false));
     tile('📚', 'Üben', 'Ohne Leben, Fehler öfter', empty, () => startRound(true));
     games().forEach(def => {
@@ -910,6 +962,7 @@
     stat(L.plan(state.cards, { now }).dueTotal, 'heute fällig');
     stat(state.game.days.length, 'Trainingstage');
     stat(state.cards.filter(L.isMastered).length, 'Wörter sitzen');
+    stat(state.game.spoken, 'gesprochen');
 
     const counts = L.boxCounts(state.cards);
     const max = Math.max(1, ...counts);
@@ -951,7 +1004,7 @@
     if (!confirm('Lernfortschritt zurücksetzen? Lernstufen, Fälligkeiten, Richtig/Falsch-Zähler und der Verlauf werden gelöscht. ' +
       'Die Vokabeln bleiben. ' + state.game.name + ', Sterne, Kleiderschrank und Abzeichen bleiben auch.')) return;
     state.cards.forEach(c => {
-      c.score = 0; c.right = 0; c.wrong = 0; c.box = 0; c.due = null; delete c.started;
+      c.score = 0; c.right = 0; c.wrong = 0; c.box = 0; c.due = null; delete c.started; delete c.spoken;
     });
     state.history = [];
     save();
