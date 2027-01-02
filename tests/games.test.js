@@ -130,7 +130,7 @@ test('Monster: schwierige Wörter, sonst mit den schwächsten auffüllen', () =>
 test('Karten zuordnen: weniger verdeckte als offene Karten, zwei Runden mit anderen Wörtern', () => {
   const words = G.pickWords(real, 30, C.seededRng(7));
   assert.equal(words.length, 30);
-  const sizes = { 3: [3, 1, 1], 5: [5, 3, 2], 6: [6, 4, 2], 30: [6, 4, 4] };
+  const sizes = { 3: [3, 1, 1], 5: [5, 3, 2], 6: [6, 4, 2], 30: [9, 6, 6] };
   const langs = new Set();
   for (const [n, [open, first, second]] of Object.entries(sizes)) {
     for (let seed = 0; seed < 40; seed++) {

@@ -121,7 +121,7 @@ Beim ersten Mal fragt das Handy nach dem Mikrofon: **Zulassen** antippen. Aufneh
 
 - **Hüpfball:** 10 Fragen, 3 Leben, Hüpfi springt zur Antwort.
 - **Üben:** wie Hüpfball, aber ohne Leben; falsche Wörter kommen öfter.
-- **Paare finden** ist das klassische Memory. Es gibt Sterne, zählt aber nie als Vokabelfehler.
+- **Paare finden** ist das klassische Memory mit 20 Karten: Deutsch ist orange, Englisch blau. Es gibt Sterne, zählt aber nie als Vokabelfehler.
 - **Karten zuordnen:** oben offene Karten, unten verdeckte in der anderen Sprache. Umdrehen und zuordnen, das zählt für den Lernstand.
 - **Fehler-Monster, Ballon-Alarm, Wort-Fänger, Buchstabensuppe, Hüpfi retten, Satz-Zug, Hör-Detektiv.**
   Passt ein Spiel gerade nicht (zu wenige Wörter, keine Stimme), ist es ausgegraut und nennt den Grund.

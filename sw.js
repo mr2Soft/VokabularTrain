@@ -1,7 +1,7 @@
 // Offline-Cache: die App funktioniert auch ohne Netz, sobald sie einmal geladen wurde.
 // Die Vokabeln liegen im localStorage und werden vom Cache nicht berührt.
 // Bei jeder Änderung an einer der Dateien die Nummer erhöhen, sonst behält das Handy die alte Fassung.
-const CACHE = 'vokabel-huepfball-v8';
+const CACHE = 'vokabel-huepfball-v9';
 const FILES = [
   './', './index.html', './manifest.json', './icon.svg',
   './css/app.css', './css/games.css', './css/practice.css', './css/stories.css',

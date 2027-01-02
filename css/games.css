@@ -39,28 +39,31 @@
 .vg .vg-confetti { position:absolute; top:-12px; width:9px; height:14px; border-radius:2px; animation:vg-confetti 1.6s linear forwards; }
 
 /* Paare */
-.vg .vg-grid { flex:1; min-height:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:repeat(4,minmax(0,1fr)); gap:6px; }
-.vg .vg-card { border:0; padding:0; background:none; perspective:600px; min-width:0; min-height:48px; position:relative; }
+.vg .vg-grid { flex:1; min-height:0; display:grid; gap:5px; }
+.vg .vg-card { border:0; padding:0; background:none; perspective:600px; min-width:0; min-height:44px; position:relative; }
 .vg .vg-card-inner { position:absolute; inset:0; display:block; transform-style:preserve-3d; transition:transform .35s ease; }
 .vg .vg-card.vg-open .vg-card-inner { transform:rotateY(180deg); }
 .vg .vg-card-back, .vg .vg-card-front { position:absolute; inset:0; border-radius:12px; display:flex; flex-direction:column; align-items:center; justify-content:center; backface-visibility:hidden; -webkit-backface-visibility:hidden; box-shadow:0 3px 0 #0003; overflow:hidden; }
-.vg .vg-card-back { background:repeating-linear-gradient(45deg,#6366f1 0 10px,#4f46e5 10px 20px); color:#fff; font-size:34px; font-weight:800; border:3px solid #fff; }
-.vg .vg-card-front { transform:rotateY(180deg); background:#fff; padding:3px; text-align:center; font-size:17px; font-weight:700; line-height:1.15; border:3px solid #fb923c; }
-.vg .vg-card.vg-en .vg-card-front { border-color:#38bdf8; }
+/* Sprache an der Farbe erkennen, auf beiden Seiten der Karte: Deutsch orange, Englisch blau. */
+.vg .vg-card-back { background:repeating-linear-gradient(45deg,#c2570c 0 10px,#a8480a 10px 20px); color:#fff; font-size:28px; font-weight:800; border:3px solid #fff; }
+.vg .vg-card-front { transform:rotateY(180deg); background:#ffe3c7; padding:12px 2px 3px; text-align:center; font-size:17px; font-weight:700; line-height:1.15; border:2px solid #f08a35; }
+.vg .vg-card.vg-en .vg-card-back { background:repeating-linear-gradient(45deg,#2563eb 0 10px,#1d4ed8 10px 20px); }
+.vg .vg-card.vg-en .vg-card-front { background:#cfe6ff; border-color:#3b8eea; }
 .vg .vg-card-front.vg-sm { font-size:15px; }
 .vg .vg-card-front.vg-xs { font-size:13px; }
+.vg .vg-card-front.vg-xxs { font-size:11.5px; }
 .vg .vg-card-text { max-width:100%; overflow-wrap:anywhere; hyphens:auto; }
-.vg .vg-lang { font-size:10px; color:#6b7280; font-weight:600; text-transform:uppercase; }
-.vg .vg-card .vg-emoji { font-size:24px; line-height:1.2; }
+.vg .vg-lang { position:absolute; top:2px; left:5px; font-size:10px; color:#8a3d06; font-weight:700; }
+.vg .vg-en .vg-lang { color:#1e40af; }
+.vg .vg-card .vg-emoji { font-size:20px; line-height:1.1; }
+.vg .vg-card .vg-xs .vg-emoji, .vg .vg-card .vg-xxs .vg-emoji { font-size:15px; }
 .vg .vg-card.vg-done .vg-card-front { background:#dcfce7; border-color:#16a34a; animation:vg-match .6s ease; }
 .vg .vg-card.vg-no { animation:vg-shake .45s ease .3s; }
 
 /* Karten zuordnen: oben offen, unten verdeckt (gleiche Karten wie bei den Paaren). */
 .vg.vg-match .vg-say { -webkit-line-clamp:3; }
-.vg .vg-open-row, .vg .vg-hidden-row { min-height:0; display:grid; grid-template-rows:repeat(2,minmax(0,1fr)); gap:6px; }
-.vg .vg-open-row { flex:5; grid-template-columns:repeat(3,minmax(0,1fr)); }
-.vg .vg-hidden-row { flex:4; grid-template-columns:repeat(2,minmax(0,1fr)); border-top:3px dashed #ffffffcc; padding-top:6px; }
-.vg .vg-hidden-row .vg-card .vg-emoji { font-size:18px; }
+.vg .vg-open-row, .vg .vg-hidden-row { min-height:0; flex-basis:0; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px; }
+.vg .vg-hidden-row { border-top:3px dashed #ffffffcc; padding-top:6px; }
 .vg .vg-open-row .vg-card.vg-no { animation-delay:0s; }
 .vg .vg-card.vg-hint .vg-card-front { border-color:#16a34a; background:#dcfce7; box-shadow:0 0 0 3px #16a34a inset; }
 .vg .vg-card.vg-hint { animation:vg-pulse .6s ease 3; }
