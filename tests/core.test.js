@@ -330,3 +330,53 @@ test('Lücken und Satzbau: Fragen, Bewertung, Wortgruppen', () => {
   assert.equal(C.checkSpelling('my mum is nice.', 'My mum is nice.'), true);
   assert.equal(C.checkSpelling('My mum is nice', 'My mum is nice.'), false);
 });
+
+// ---------- Zusatzangaben (Satz, Übersetzung, Bild, Tipp) ----------
+test('parseInfo: Tags, freie Teile, Tipp und zu langes Bild', () => {
+  assert.deepEqual(C.parseInfo('satz: My dog is funny. | UEBERSETZUNG: Mein Hund ist lustig. | Bild: 🐶 | Tipp: kurzes o | Haustier'),
+    { info: 'kurzes o | Haustier', sentence: 'My dog is funny.', translation: 'Mein Hund ist lustig.', emoji: '🐶' });
+  assert.equal(C.parseInfo('a|b  c').info, 'a|b  c');
+  assert.equal(C.parseInfo('ein Satz: nein').sentence, '');
+  assert.equal(C.parseInfo('Bild: ' + 'x'.repeat(17)).emoji, '');
+  assert.equal(C.parseInfo(undefined).info, '');
+});
+
+test('Export und Re-Import mit Satz und Bild sind verlustfrei', () => {
+  const r = C.parseLines('Hund;dog;d stumm | Satz: My dog; it is big. | Übersetzung: Mein Hund. | Bild: 🐶\nKatze;cat', []);
+  assert.equal(r.added[0].sentence, 'My dog; it is big.');
+  assert.ok(!('sentence' in r.added[1]) && !('emoji' in r.added[1]));
+  const text = C.formatLines(r.added);
+  const strip = cs => cs.map(c => Object.assign({}, c, { id: 0 })).sort((a, b) => a.de.localeCompare(b.de));
+  assert.deepEqual(strip(C.parseLines(text, []).added), strip(r.added));
+  assert.equal(C.formatInfo({ info: '' }), '');
+});
+
+test('Import: enrich nur für Neues, applyEnrich ersetzt Satz und Übersetzung gemeinsam', () => {
+  const card = C.makeCard('Hund', 'dog', 'x', { sentence: 'Old.', translation: 'Alt.' });
+  card.score = 3;
+  assert.deepEqual(C.parseLines('Hund;dog;Satz: Old. | Übersetzung: Alt.', [card]).enrich, []);
+  const r = C.parseLines('Hund;dog;Satz: New. | Bild: 🐶', [card]);
+  assert.equal(r.duplicates, 1);
+  assert.deepEqual(r.enrich, [{ id: 'x', sentence: 'New.', emoji: '🐶' }]);
+
+  const keep = Object.assign({}, card);
+  assert.equal(C.applyEnrich([keep], r.enrich, true), 1);
+  assert.deepEqual([keep.sentence, keep.translation, keep.emoji], ['Old.', 'Alt.', '🐶']);
+  assert.equal(C.applyEnrich([card], r.enrich, false), 1);
+  assert.equal(card.sentence, 'New.');
+  assert.ok(!('translation' in card));
+  assert.equal(card.score, 3);
+  assert.equal(C.applyEnrich([card], r.enrich, false), 0);
+  assert.equal(C.applyEnrich([card], [{ id: 'fehlt', emoji: 'a' }], false), 0);
+});
+
+test('Gleiche Frage: keine falsche Antwort von Karten mit derselben Frage', () => {
+  const cards = [['sie', 'she'], ['sie', 'they'], ['er', 'he'], ['es', 'it']].map(([d, e], i) => C.makeCard(d, e, 'p' + i));
+  for (let seed = 0; seed < 50; seed++) {
+    const o = C.pickOptions(cards, cards[0], 'de-en', C.seededRng(seed));
+    assert.ok(!o.options.includes('they'));
+    for (const q of C.buildExam(cards, { count: 20, types: ['tf'], direction: 'de-en', rng: C.seededRng(seed) })) {
+      if (q.prompt === 'sie' && !q.truth) assert.ok(!['she', 'they'].includes(q.shown));
+    }
+  }
+});
