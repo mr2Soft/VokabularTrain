@@ -94,7 +94,7 @@ Tage sind Strings `YYYY-MM-DD` (`core.dayKey`). `now` in ms als Parameter, `rng`
   `core.applyAnswer(card, result !== 'wrong')` auf.
 - `freePlayAnswer(card, correct, now)`: applyAnswer, bei falsch und box > 0 `due = heute`.
 - `plan(cards, {now, size}) -> { due:[], fresh:[], dueTotal, newLeft }`: fällige Karten (ältestes due zuerst, dann niedrige Box), neue
-  Karten in Kartenreihenfolge. newLeft = NEW_PER_DAY minus heute begonnene. Jede neue Karte belegt 2 Plätze (zeigen + abfragen). Sind mehr als 20 fällig: höchstens 2 neue.
+  Karten in Kartenreihenfolge. newLeft = NEW_PER_DAY minus heute begonnene. Jede neue Karte belegt 2 Plätze (zeigen + abfragen). Sind mehr als 20 fällig: höchstens 1 neue, ab 36 keine, damit kein Berg entsteht.
   Fällige füllen auf, was neue übrig lassen (neue reservieren höchstens 1/3 der Plätze, ist wenig fällig, mehr bis newLeft).
 - `buildSession(cards, {now, size, rng, canSpeak, extra, allCards}) -> Task[]`. Neue Karte: Task `intro`, dann frühestens 2 Tasks später (wenn möglich) die Abfrage.
   `extra: true`: keine Rücksicht auf due; schwächste begonnene Karten zuerst, aufgefüllt mit weiteren; Tasks mit `practice: true`.

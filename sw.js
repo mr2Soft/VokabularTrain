@@ -1,10 +1,17 @@
 // Offline-Cache: die App funktioniert auch ohne Netz, sobald sie einmal geladen wurde.
 // Die Vokabeln liegen im localStorage und werden vom Cache nicht berührt.
-const CACHE = 'vokabel-huepfball-v4';
-const FILES = ['./', './index.html', './js/core.js', './js/app.js', './js/bundles.js', './js/sentences.js', './manifest.json', './icon.svg'];
+// Bei jeder Änderung an einer der Dateien die Nummer erhöhen, sonst behält das Handy die alte Fassung.
+const CACHE = 'vokabel-huepfball-v5';
+const FILES = [
+  './', './index.html', './manifest.json', './icon.svg',
+  './css/app.css', './css/games.css',
+  './js/core.js', './js/learn.js', './js/game.js', './js/games.js', './js/train.js', './js/app.js',
+  './js/bundles.js', './js/extras.js', './js/prompts.js', './js/sentences.js'
+];
 self.addEventListener('install', e => {
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
+  // 'reload': am Zwischenspeicher des Browsers vorbei, damit wirklich die neuen Dateien geladen werden.
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))));
 });
 self.addEventListener('activate', e => {
   // Alte Cache-Versionen entfernen, damit die neuen Dateien auch offline geladen werden.

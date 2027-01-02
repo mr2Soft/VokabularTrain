@@ -13,7 +13,8 @@
   const NEW_PER_DAY = 4;
   const MAX_BOX = 5;
   const MASTERED_BOX = 4;
-  const MANY_DUE = 20;
+  const MANY_DUE = 20;      // ab hier weniger neue Wörter
+  const TOO_MANY_DUE = 35;  // ab hier erst aufholen, keine neuen
 
   // ---------- Tage und Stufen ----------
 
@@ -348,7 +349,8 @@
       });
     const freshAll = cards.filter(c => boxOf(c) === 0);
     const newLeft = Math.max(0, NEW_PER_DAY - cards.filter(c => c.started === today).length);
-    const maxNew = Math.min(freshAll.length, dueAll.length > MANY_DUE ? Math.min(2, newLeft) : newLeft);
+    const cap = dueAll.length > TOO_MANY_DUE ? 0 : dueAll.length > MANY_DUE ? 1 : newLeft;
+    const maxNew = Math.min(freshAll.length, newLeft, cap);
 
     const reserved = Math.min(maxNew, Math.floor(size / 6));   // höchstens 1/3 der Plätze
     const firstDue = Math.min(dueAll.length, size - 2 * reserved);

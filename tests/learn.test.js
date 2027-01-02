@@ -82,7 +82,9 @@ test('plan: Reihenfolge, neue Wörter und Grenzen', () => {
   let p = L.plan(fresh, { now: NOW, size: 12 });
   assert.deepEqual([p.fresh.length, p.due.length, p.newLeft], [4, 0, 4]);
   p = L.plan(due(30, TODAY, 2, 'd').concat(fresh), { now: NOW, size: 12 });
-  assert.deepEqual([p.fresh.length, p.due.length, p.dueTotal], [2, 8, 30]);
+  assert.deepEqual([p.fresh.length, p.due.length, p.dueTotal], [1, 10, 30]);
+  p = L.plan(due(40, TODAY, 2, 'd').concat(fresh), { now: NOW, size: 12 });
+  assert.deepEqual([p.fresh.length, p.due.length], [0, 12]);
   p = L.plan(due(2, TODAY, 2, 'd').concat(fresh), { now: NOW, size: 12 });
   assert.deepEqual([p.fresh.length, p.due.length], [4, 2]);
   p = L.plan(due(1, TODAY, 3, 'x').concat(due(1, TODAY, 1, 'y'), due(1, '2027-01-01', 5, 'z'), due(1, '2027-01-05', 1, 'f')),

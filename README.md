@@ -1,8 +1,9 @@
 # Vokabel-Hüpfball 🏀
 
-Ein kleiner Englisch-Vokabeltrainer mit einem Hüpfball. Er läuft im Handy-Browser
+Ein kleiner Englisch-Vokabeltrainer für die 5. Klasse mit einer Figur namens Hüpfi. Er läuft im Handy-Browser
 und lässt sich auf Android wie eine App auf dem Startbildschirm installieren.
-Alle Daten bleiben auf dem Gerät gespeichert.
+Alle Daten bleiben auf dem Gerät gespeichert. Die App selbst hat keine KI-Anbindung und läuft offline.
+Das Lernkonzept steht in [`docs/KONZEPT.md`](docs/KONZEPT.md).
 
 ## So startest du die App
 
@@ -36,99 +37,98 @@ Beim ersten Start sind schon diese Wörter drin (zum Ausprobieren, sie lassen si
 
 „sie“ steht zweimal, weil es auf Englisch „she“ (sie, weiblich) und „they“ (sie, Mehrzahl) heißt.
 
-## Vokabeln eingeben
+## Die Bereiche
 
-Unter **Wörter** gibt es zwei Felder: Deutsch und Englisch. Mit **+ Hinzufügen** wird die Vokabel gespeichert.
-Gelöscht wird mit dem 🗑-Symbol.
+Unten in der Leiste: **Start**, **Hüpfi**, **Klausur**, **Wörter**, **Eltern**.
 
-## Import und Export (WhatsApp-tauglich)
+## Heute trainieren
 
-**Format:** eine Zeile pro Wort: `Deutsch;Englisch` oder `Deutsch;Englisch;Info`. Die Info-Spalte ist optional.
+Der große Knopf auf der Startseite startet die Tagesrunde (etwa 12 Aufgaben, höchstens 4 neue Wörter am Tag).
+
+- Neue Wörter werden erst gezeigt (Bild, Beispielsatz) und kurz danach abgefragt.
+- Die Aufgaben werden mit der Lernstufe schwerer: auswählen, hören, Buchstaben legen, Lücke füllen, Satz bauen, schreiben.
+- Keine Leben, keine Zeit. Nach einem Fehler zeigt die App die Lösung, wartet auf **Weiter** und fragt das Wort später nochmal.
+- Bei einem Tippfehler gibt es einen zweiten Versuch.
+- Jede Antwort wird sofort gespeichert. Wer mittendrin aufhört, verliert nichts.
+- Ein richtig beantwortetes Wort kommt nach 1, 3, 7, 16 und 35 Tagen wieder.
+- Ist die Runde geschafft, gibt es **Extra-Runde** oder die restlichen fälligen Wörter.
+
+Unter der Runde: **Reise** (jede Lektion ist eine Station, Antippen trainiert genau diese Lektion) und
+**Welche Wörter?** (Auswahl nach Schuljahr und Lektion; sie gilt für Training, Spiele und Klausur, nicht für die Reise).
+
+Vorlesen nutzt die englische Stimme des Geräts. Gibt es keine, läuft alles ohne Ton weiter.
+
+## Spiele
+
+- **Hüpfball:** 10 Fragen, 3 Leben, Hüpfi springt zur Antwort.
+- **Üben:** wie Hüpfball, aber ohne Leben; falsche Wörter kommen öfter.
+- **Paare finden, Fehler-Monster, Ballon-Alarm, Wort-Fänger, Buchstabensuppe, Hüpfi retten, Satz-Zug, Hör-Detektiv.**
+  Passt ein Spiel gerade nicht (zu wenige Wörter, keine Stimme), ist es ausgegraut und nennt den Grund.
+
+Freies Spielen ändert keine Lernstufen. Ein Fehler macht das Wort heute fällig.
+
+Für Hüpfball und Üben lassen sich unter **Eltern → Einstellungen** der Modus (selbst prüfen, schreiben, Auswahl),
+die Richtung und die Zeit pro Frage wählen.
+
+## Hüpfi
+
+Sterne gibt es fürs Lernen (Training 2 je richtiger Antwort, 10 für die erste Tagesrunde, freies Spiel höchstens 20 am Tag).
+Mit allen verdienten Sternen entwickelt sich Hüpfi in sechs Stufen. Unter **Hüpfi** kann man den Namen ändern,
+Farben, Hüte, Extras und Welten kaufen und die Abzeichen ansehen. Nichts geht verloren, wenn man einen Tag aussetzt.
+
+## Wörter eingeben, Import und Export
+
+Unter **Wörter** lässt sich ein Wort einzeln hinzufügen; gelöscht wird mit 🗑. Beim Import gilt eine Zeile pro Wort:
+`Deutsch;Englisch`, dazu wahlweise eine dritte Spalte mit Angaben, getrennt durch ` | `:
 
 ```
-Schuljahr 6
-Unit 3: Family
-Mutter;Mum oder Mom
-Vater;Dad;Kosename: Daddy
-Schwester;sister
-Unit 4: Food
-Apfel;apple
+Schuljahr 5
+Unit 3: Pets
+der Hund;dog;Satz: My dog is funny. | Übersetzung: Mein Hund ist lustig. | Bild: 🐶 | Tipp: kurzes o
+die Katze;cat
 ```
 
-Steuerzeilen:
-- `Schuljahr 1` bis `Schuljahr 13`: gilt für alle Zeilen darunter (alternativ im Import-Feld ein Schuljahr für alles wählen).
-- `Unit xxx` (oder `Lektion xxx`): Lektion, gilt für alle Zeilen darunter. Der Text nach „Unit“ wird als Lektion übernommen, z. B. `Unit 3: Family` → Lektion `3: Family`.
+- `Schuljahr 5` und `Unit 3` (oder `Lektion 3`) gelten für alle Zeilen darunter.
+- Leere Zeilen und Zeilen mit `#` werden ignoriert, Aufzählungszeichen entfernt, ein Tabulator statt `;` geht auch.
+- Aus dem Satz macht die App Lückenaufgaben und „Satz bauen“.
+- Vorhandene Wörter werden nicht doppelt angelegt, sondern um Satz und Bild ergänzt. Der Lernstand bleibt.
+- Text einfügen, ins Feld schreiben oder eine **Textdatei** wählen. **Prüfen** zeigt, was passiert, **Aufnehmen** speichert.
 
-Weitere Regeln:
-- Leere Zeilen werden ignoriert, Zeilen mit `#` am Anfang sind Kommentare.
-- Aufzählungszeichen wie `- ` am Zeilenanfang werden entfernt.
-- Ein Tabulator statt `;` geht auch.
-- Vokabeln, die schon da sind, werden übersprungen.
-- Fehlerhafte Zeilen werden gemeldet, die anderen werden trotzdem importiert.
+**Export:** alle Vokabeln, ein Schuljahr oder eine Lektion in die Zwischenablage. Der Text lässt sich wieder importieren.
 
-**Import:**
-1. Text aus WhatsApp kopieren, in der App unter **Wörter** → **📋 Aus Zwischenablage holen** tippen (oder den Text ins Feld einfügen). Falls das nicht erlaubt ist, lange ins Feld drücken und „Einfügen“ wählen.
-2. Optional oben ein Schuljahr wählen, falls die Liste keine `Schuljahr`-Zeile hat.
-3. **Prüfen** tippen. Die App zeigt, wie viele Vokabeln gefunden wurden, nach Schuljahr und Lektion sortiert.
-4. **OK, aufnehmen** speichert sie, **Abbruch** verwirft alles.
+## Mit einem KI-Bot vorbereiten (z. B. Gemini)
 
-**Export:** unter **Wörter** wählen, was exportiert werden soll: alle Vokabeln, ein Schuljahr oder eine Lektion. Dann **In Zwischenablage kopieren**. Der Text hat dieselben Steuerzeilen und lässt sich direkt wieder importieren.
+1. Unter **Wörter** den Auftrag kopieren: **Auftrag für Buchfotos** (dann die Fotos im Bot dazulegen) oder
+   **Meine Wörter ergänzen lassen** (vorher die Lektion wählen; es gehen bis zu 40 Wörter ohne Satz mit).
+2. Im Bot einfügen, die Antwort kopieren.
+3. In der App unter **Import** einfügen, **Prüfen**, **Aufnehmen**. Sätze kurz gegenlesen: Bots machen Fehler.
 
-**Vokabeln von Buchseiten mit Gemini:** Der fertige Prompt steht in [`prompts/gemini-buchseiten.md`](prompts/gemini-buchseiten.md). Er erzeugt genau dieses Format.
+## Vorbereitete Sets aus dem Repo aufs Handy bringen
 
-## Auswahl vor dem Spiel: Schuljahr und Lektion
+- Neue Wortlisten: in [`js/bundles.js`](js/bundles.js) einen Eintrag mit **neuer `id`** anhängen.
+- Sätze und Bilder zu vorhandenen Wörtern: in [`js/extras.js`](js/extras.js) einen Eintrag mit **neuer `id`** anhängen.
+  Extras ergänzen nur, was fehlt, und legen keine Wörter an.
+- In [`sw.js`](sw.js) die Nummer von `CACHE` erhöhen, sonst behält das Handy die alten Dateien.
+- Veröffentlichen (GitHub Pages). Die App einmal mit Netz öffnen, schließen und erneut öffnen.
 
-Auf der Startseite kann man auswählen, welche Vokabeln abgefragt werden:
-- **Schuljahr:** ein oder mehrere Schuljahre antippen, **Alle** wählt alle aus. „ohne“ sind Vokabeln ohne Schuljahr.
-- **Lektion:** mehrere Lektionen antippen, **Alle** wählt alle aus.
+Jede `id` wird auf einem Gerät genau einmal übernommen. Gelöschte Wörter kommen dadurch nicht zurück.
 
-Die Auswahl wird gemerkt. Beim nächsten Öffnen ist sie wieder so eingestellt. Neue Lektionen werden automatisch mit ausgewählt.
+## Für Eltern
 
-## Spielen oder Üben
+Unter **Eltern**: heute fällige Wörter, Trainingstage, Wörter je Lernstufe, Antworten pro Tag und Woche, häufigste
+Fehlerwörter und ein druckbarer Bericht. In den Einstellungen: Länge der Runde, Ton und **Lernfortschritt zurücksetzen**
+(löscht Lernstufen, Zähler und Verlauf; Wörter, Hüpfi, Sterne, Kleiderschrank und Abzeichen bleiben).
 
-- **▶ Spielen:** Eine Runde mit 3 Leben. Die Vokabeln werden je nach Stärke abgefragt.
-- **📚 Üben:** Keine Leben. Vokabeln, die falsch waren, kommen deutlich öfter, damit sie sich festigen. Nutze das für eine Lektion vor der Klassenarbeit.
-
-## Die Spielmodi (unter ⚙️ Einstellungen)
-
-- **A · Selbst prüfen (ohne Rechtschreibung):** Das Wort wird gezeigt. Antwort sagen oder denken,
-  dann „Antwort zeigen“ tippen und selbst entscheiden: ✓ Richtig oder ✗ Falsch.
-- **B · Schreiben (mit Rechtschreibung):** Die Antwort genau so eintippen, wie sie auf der Karte steht.
-  Groß- und Kleinschreibung sind egal, Leerzeichen am Rand auch.
-- **C · Hüpfball mit Auswahl 1, 2, 3 (Standard):** Drei Antworten stehen links, in der Mitte und rechts.
-  Den Hüpfball zur richtigen Antwort springen lassen. Richtig: Der Ball jubelt. Falsch: Der Ball
-  rutscht ab und ein Leben geht verloren.
-
-**Richtung:** Deutsch → Englisch, Englisch → Deutsch oder gemischt.
-
-**Zeit pro Frage:** keine Zeit, 5 Sekunden (Speed) oder 10 Sekunden. Läuft die Zeit ab, zählt das als falsch.
-
-## So wird gespielt
-
-- Eine Runde hat **10 Fragen**.
-- Du hast **3 Leben** (❤️). Jede falsche Antwort kostet ein Leben. Sind alle weg, ist es **Game Over**.
-- Vokabeln, die du oft richtig hast, kommen **seltener**. Vokabeln, die du falsch hast, kommen **häufiger**.
-- Am Ende steht die Auswertung:
-  - 🌟 **Kann ich**: Die Vokabeln, die sicher sitzen.
-  - 💪 **Noch üben**: Die Vokabeln, die noch nicht sitzen.
-  - 🌱 **Übe ich gerade**: Dazwischen.
-
-Mit **Fortschritt zurücksetzen** in den Einstellungen fängt die Auswertung von vorne an. Die Vokabeln bleiben dabei erhalten.
-
-## Technik (kurz)
-
-- Reine Web-App: `index.html`, `js/core.js` (Logik: Auswahl, Prüfung, Import/Export), `js/app.js` (Oberfläche).
-- Funktioniert offline, sobald sie einmal geladen wurde (`sw.js`, `manifest.json`).
-- Speicherung im Browser des Geräts (`localStorage`).
-- Tests für die Logik: `npm test`.
-
-## Auswertung für die Eltern
-
-Unter **📊** steht die Auswertung: Antworten pro Tag und pro Woche (Anzahl, richtig, falsch, Quote) und die **Top-Fehlerwörter** (die am häufigsten falsch beantworteten Vokabeln).
-Mit **📄 Bericht für die Eltern öffnen** öffnet sich eine druckbare Seite, die man über das Browser-Menü drucken oder speichern kann.
-Jede Antwort wird mit Zeitpunkt auf dem Gerät gespeichert. Ältere Vokabeln bleiben unverändert; der Verlauf beginnt mit dieser Version. „Fortschritt zurücksetzen“ löscht auch den Verlauf.
+Alles liegt nur im Browser dieses Geräts (`localStorage`). Wer die Browserdaten löscht, verliert den Lernstand;
+die Wörter kann man vorher exportieren. Sind die gespeicherten Daten unlesbar, hebt die App eine Kopie auf und startet neu.
 
 ## Probe-Klausur
 
-Unter **📝** erstellt die App eine Probe-Klausur aus den Vokabeln. Es gibt nur Vokabelabfragen: Eintippen, Auswahl 1, 2, 3 und „Stimmt das?“.
-Die Auswahl (Schuljahr und Lektion) kommt von der Startseite. Nach dem Auswerten zeigt die App das Ergebnis, und die Druckansicht hat einen Lösungsteil.
+Unter **Klausur** gibt es vorgegebene Klausuren und eigene aus der Auswahl: Eintippen, Auswahl 1, 2, 3 und „Stimmt das?“.
+
+## Technik (kurz)
+
+- Reine Web-App ohne Build: `index.html`, `css/`, `js/`. Logik ohne Oberfläche in `core.js`, `learn.js`, `game.js`;
+  Oberfläche in `app.js`, `train.js`, `games.js`.
+- Offline nach dem ersten Laden (`sw.js`, `manifest.json`).
+- Tests für die Logik: `npm test`.
