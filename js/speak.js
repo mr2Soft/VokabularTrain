@@ -18,7 +18,7 @@
   const SENTENCE_BOX = 2;     // ganze Sätze erst, wenn das Wort schon etwas sitzt
   const MAX_MS = 8000;
   const MIN_MS = 400;         // kürzer ist ein versehentlicher Doppeltipp
-  const SILENCE = 0.01;       // lautester Pegel darunter = nichts gehört
+  const SILENCE = 0.002;      // nur ein totes Mikrofon zählt als still; leise Kinderstimmen nicht verwerfen
   const SLOW_RATE = 0.55;
   const RATINGS = [
     { id: 'good', icon: '😀', label: 'Klingt gut' },
