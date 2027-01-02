@@ -106,9 +106,28 @@ Ziel ist jeweils ein „Ich kann …“. Viele Aufgaben werden aus Bilddaten erz
 - **Unit-Check:** 14 gemischte Aufgaben, am Ende je Thema „Ich kann …“ mit ✓ oder „nochmal üben“ und direktem Sprung in die Übung.
 - Geschichten (`stories`): eigene kurze Geschichten zum Lesen und Anhören, danach Verständnisfragen.
 
-## 7. Klassenarbeits-Planer
-Datum und Lektionen eintragen. Die App rechnet aus, wie viele neue Wörter pro Tag nötig sind, und zeigt „auf Kurs“ oder „heute etwas mehr“.
-In den letzten 3 Tagen kommen alle Wörter der Arbeit noch einmal dran, schwache zuerst. „Bereit“ heißt: an zwei verschiedenen Tagen gewusst (Stufe ≥ 2).
+## 7. Klassenarbeits-Planer mit Lernplan
+
+Datum und Lektionen eintragen, die App macht daraus einen Tagesplan. Der normale Takt (4 neue Wörter am Tag, 1/3/7 Tage) reicht dafür nicht,
+deshalb hat die Arbeit ihren eigenen:
+
+- **Phasen:** Lernen bis 3 Tage vor der Arbeit, dann 1 Tag Festigen, 1 Tag Puffer mit Generalprobe. Beispiel Montag, 11. Januar: neue Wörter bis Freitag, 8.,
+  Samstag festigen, Sonntag Puffer. Ist weniger Zeit, schrumpfen erst Puffer, dann Festigen.
+- **Schnell-Check statt Zeigen:** Ein neues Wort wird sofort abgefragt (Deutsch → Englisch, 3 Antworten oder „Weiß ich nicht“). Gewusst: weiter, morgen Kontrolle.
+  Nicht gewusst: Lösung mit Bild, Satz und Ton, später in der Runde nochmal. So kostet Bekanntes fast keine Zeit.
+- **Kontrolle am nächsten Tag** mit Buchstaben legen oder Schreiben. Danach Wiederholung wie gewohnt; beim Festigen kommen schwache und länger nicht geübte Wörter noch einmal dran (höchstens 90), am Puffertag nur noch der Rest.
+- **„Bereit“** heißt: an zwei verschiedenen Tagen gewusst (Stufe ≥ 2).
+- **Tagespensum** = Kontrollen von heute + offene neue Wörter geteilt durch die restlichen Lerntage. Es rechnet sich jeden Tag neu aus, ein verpasster Tag verteilt sich
+  auf die übrigen. Angezeigt in Runden zu höchstens 15 Aufgaben, mit Minuten.
+- **Schneller:** Ist das Pensum fertig, bietet „Vorarbeiten“ die nächsten neuen Wörter an. „Du bist 1 Tag voraus.“
+- **Langsamer:** freundlich und konkret: „Noch offen von gestern: 12 Wörter. Am meisten in Station 2 (7) und Viewing (5).“ Mit Knopf, der genau das übt.
+- **Je Lektion:** neu, wackelig, bereit, antippbar.
+- Mitgelieferte Pläne (`js/plans.js`) tragen eine Arbeit einmalig ein, zum Beispiel für die Woche ab 11. Januar 2027 mit allen Wörtern, die zu diesem Zeitpunkt auf dem Handy sind.
+
+### Fehlerwörter verschwinden wieder
+Ein Fehler bleibt nicht für immer stehen. Die App geht den Verlauf in zeitlicher Reihenfolge durch: Nach einem Fehler ist das Wort offen, bis es an **zwei verschiedenen
+Tagen** danach richtig war. Ein neuer Fehler beginnt von vorn. Ein ganz neues Wort im Schnell-Check nicht zu kennen, zählt nicht als Fehler. Sichtbar ist das als „noch an 2 Tagen richtig“, „noch an 1 Tag richtig“, dann „geschafft“.
+Dieselbe Regel gilt überall: Fehlerliste, Elternbericht, Fehler-Monster, Ergebnislisten und Lernplan-Anzeige.
 
 ## 8. Wochenziel mit eigener Belohnung
 Eltern und Kind legen Trainingstage pro Woche und eine Belohnung fest. Der Start zeigt den Stand. Geschafft: Hüpfi feiert, die Eltern haken die Belohnung ab.
@@ -233,11 +252,14 @@ Eigene Inline-SVG im Stil von Hüpfi (kräftige dunkle Kontur, weiche Farben). J
 - `start({ host, story, state, canSpeak, speak, save, award(), onExit }) -> stop()`. `state.stories[id] = { read, best, last }`.
 
 ## planner.js → `VocabPlanner`, backup.js → `VocabBackup` (beide ohne DOM)
-- `testPlan(cards, test, now) -> { daysLeft, total, ready, started, newLeft, newPerDay, percent, state:'done'|'ontrack'|'more'|'past' }`, test = `{ id, title, date, lessons:[] }`. `nextTest(tests, now)`.
-- `testSession(cards, test, { now, size, rng, canSpeak, allCards }) -> Task[]` über `learn.buildSession` (neue Optionen `newPerDay`, `alsoDue`).
+- test = `{ id, title, date, lessons:[], from?, goal0? }`; `from` = Starttag, `goal0` = Zahl der neuen Wörter am Starttag (Basis für Vorsprung/Rückstand; bei Änderung von Datum oder Lektionen neu gesetzt).
+- `phases(test, today) -> { learnUntil, firmDay, bufferDay }`, `phaseOf(test, today) -> 'learn'|'firm'|'buffer'|'test'|'past'`.
+- `testPlan(cards, test, now) -> { daysLeft, phase, total, ready, shaky, newLeft, percent, today:{ fresh, checks, tasks, rounds, minutes, done }, diff (Wörter: + voraus, − offen),
+  aheadDays, openLessons:[{lesson, n}], lessons:[{lesson, fresh, shaky, ready, total}], state:'done'|'ahead'|'ontrack'|'behind'|'past', schedule:[{day, phase, fresh, checks, minutes}] }`.
+- `nextTest(tests, now)`, `testSession(cards, test, { now, rng, canSpeak, allCards, ahead, lesson }) -> Task[]` (eine Runde, höchstens 15 Aufgaben; neue Wörter als Task mit `probe: true`).
 - `goalStatus(goal, days, now) -> { monday, done, need, reached }`, goal = `{ days, reward, weeks:{ montag:{ reached, redeemed } } }`.
 - `pack(state, now) -> string`, `unpack(text) -> { ok, state, info:{ cards, days, stars, createdAt }, error }`: prüft streng, wirft nie.
 
 ## Oberfläche
 Untere Leiste ab jetzt: Start, Üben, Hüpfi, Wörter, Eltern. „Üben“ bündelt Klassenarbeit, Unit-Check, Übungen, Geschichten, Sprechen und Probe-Klausuren.
-Handy zuerst (360 px breit), Tippflächen ≥ 48 px, keine Querscrolls, `prefers-reduced-motion` beachten. Untere Leiste: Start, Hüpfi, Klausur, Wörter, Eltern.
+Handy zuerst (360 px breit), Tippflächen ≥ 48 px, keine Querscrolls, `prefers-reduced-motion` beachten. 

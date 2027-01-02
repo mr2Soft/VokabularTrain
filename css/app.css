@@ -66,7 +66,7 @@ button:disabled { cursor:default; }
 .speaker { width:52px; height:52px; flex:none; border:0; border-radius:50%; background:var(--soft); font-size:24px; box-shadow:0 3px 0 #cfc4f5; }
 .speaker.big { width:88px; height:88px; font-size:40px; }
 
-input[type=text], textarea, select {
+input[type=text], input[type=date], textarea, select {
   width:100%; min-height:50px; padding:11px 13px; font-size:18px; color:var(--ink); background:#fff;
   border:2px solid #cbc0ee; border-radius:14px; margin:4px 0 10px;
 }
@@ -341,6 +341,58 @@ th:first-child, td:first-child { text-align:left; }
 .sp-rate.picked { opacity:1; border-color:var(--good); background:var(--good-bg); }
 .sp-inline { margin-bottom:4px; }
 @keyframes sp-pulse { 50% { filter:brightness(1.25); } }
+
+/* ---------- Üben, Klassenarbeit, Wochenziel, Sicherung ---------- */
+input[type=date] { display:block; min-width:0; -webkit-appearance:none; appearance:none; }
+.goal-line { margin:12px 0 0; font-weight:700; text-align:center; overflow-wrap:anywhere; }
+.goal-line.reached { color:var(--good); }
+.party { overflow-wrap:anywhere; animation:rise .4s ease; }
+.mini-card { display:flex; flex-direction:column; gap:6px; width:100%; min-height:76px; margin:0 0 14px; padding:12px 16px; border:0; border-radius:var(--radius); background:var(--card); box-shadow:0 4px 0 #ded4f3; text-align:left; font-size:16px; overflow-wrap:anywhere; }
+#btnSuggest { overflow-wrap:anywhere; margin:0 0 6px; }
+.entries { list-style:none; margin:0 0 14px; padding:0; }
+.entries li { margin-bottom:10px; }
+.entry .mark { font-size:14px; }
+.mark { font-weight:700; color:var(--muted); }
+.mark.good { color:var(--good); }
+.mark.started { color:var(--accent-dark); }
+#skillList .mark { flex:none; text-align:right; font-size:14px; }
+.test-card { border:2px solid var(--line); border-radius:16px; padding:12px; margin-bottom:12px; overflow-wrap:anywhere; }
+.test-card h3 { margin:0; font-size:19px; }
+.test-card p { margin:4px 0 8px; }
+.test-card .row .btn { margin:2px 0 4px; font-size:16px; padding:8px 4px; }
+.test-ready { font-weight:700; }
+#testForm .row .btn { padding:8px 6px; font-size:16px; }
+.state { display:inline-block; padding:5px 12px; border-radius:20px; font-weight:800; background:var(--good-bg); color:var(--good); }
+.state.more { background:#fff1c9; color:#6b4700; }
+.past summary { min-height:48px; display:flex; align-items:center; font-weight:800; }
+.back { margin:0 0 8px; }
+.filebtn.wide { display:flex; }
+#restoreInfo td, #restoreInfo th { overflow-wrap:anywhere; }
+
+/* ---------- Lernplan ---------- */
+.plan-box .bar { margin:4px 0 6px; }
+.plan-box p { margin:4px 0; }
+.plan-head { display:block; width:100%; min-height:48px; padding:4px 0; border:0; background:none; text-align:left; font-size:17px; font-weight:800; overflow-wrap:anywhere; }
+.plan-count { font-weight:700; }
+.plan-box .btn { margin:8px 0 4px; }
+.state.behind { background:#fff1c9; color:#6b4700; border-radius:14px; display:block; }
+.state.past { background:var(--soft); color:var(--muted); }
+.stack { display:flex; height:16px; gap:2px; border-radius:8px; overflow:hidden; background:#e4dcf7; }
+.stack i { display:block; min-width:3px; }
+.stack .ready { background:var(--good); }
+.stack .shaky { background:var(--sun); }
+.stack .fresh { background:#d8d2ea; }
+.test-days { font-weight:700; }
+.linkbtn { min-height:48px; padding:4px 0; border:0; background:none; color:var(--accent); font-size:15px; font-weight:700; text-decoration:underline; text-align:left; }
+.lesson-rows { list-style:none; margin:0; padding:0; }
+.lesson-row { display:flex; flex-direction:column; gap:4px; width:100%; min-height:64px; margin-bottom:8px; padding:8px 10px; border:2px solid var(--line); border-radius:14px; background:#fff; text-align:left; font-size:15px; overflow-wrap:anywhere; }
+.fold summary { min-height:48px; display:flex; align-items:center; font-weight:800; }
+.schedule { font-size:14px; }
+.schedule th, .schedule td { text-align:left; padding:6px 3px; }
+.schedule tr.now { font-weight:800; background:var(--soft); }
+.feedback.learn { background:var(--soft); }
+.feedback.learn .verdict { color:var(--accent-dark); }
+.btn.unknown { font-size:16px; box-shadow:none; background:transparent; color:var(--muted); border:2px dashed #cbc0ee; margin-top:14px; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }

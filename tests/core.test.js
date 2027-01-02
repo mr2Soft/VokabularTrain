@@ -380,3 +380,42 @@ test('Gleiche Frage: keine falsche Antwort von Karten mit derselben Frage', () =
     }
   }
 });
+
+// ---------- Fehlerwörter verschwinden wieder ----------
+const dog = { id: 'a', de: 'Hund', en: 'dog' };
+const hist = (...list) => list.map(([d, ok, h = 12, id = 'a']) => ({ t: new Date(2027, 0, d, h).getTime(), id, de: dog.de, en: dog.en, ok }));
+const needOf = (h, o) => (C.openMistakes(h, o)[0] || { need: 0 }).need;
+
+test('Fehler: offen bis an zwei verschiedenen Tagen richtig', () => {
+  assert.equal(needOf(hist([4, false])), 2);
+  assert.equal(needOf(hist([4, false], [4, true, 13])), 1, 'gleicher Tag nach dem Fehler zählt einmal');
+  assert.equal(needOf(hist([4, false], [4, true, 13], [4, true, 14])), 1);
+  assert.equal(needOf(hist([4, false], [4, true, 13], [5, true])), 0);
+  assert.equal(needOf(hist([4, true], [5, false], [6, true])), 1, 'Richtiges davor zählt nicht');
+  assert.equal(C.solvedMistakes(hist([4, false], [5, true], [6, true])), 1);
+});
+
+test('Fehler: ein neuer Fehler beginnt von vorn, ungeordneter Verlauf wird sortiert', () => {
+  const h = hist([7, true], [4, false], [6, false], [5, true]);
+  const [m] = C.openMistakes(h);
+  assert.deepEqual([m.need, m.wrong, new Date(m.lastWrong).getDate()], [1, 2, 6]);
+  assert.equal(C.solvedMistakes(h), 0);
+  assert.equal(needOf(h, { now: new Date(2027, 0, 6, 20).getTime() }), 2);
+});
+
+test('Fehler: Reihenfolge, gelöschte Wörter, alte Stände ohne Verlauf', () => {
+  const h = hist([4, false, 12, 'a'], [5, false, 12, 'b'], [6, false, 12, 'c'], [7, true, 12, 'c'], [8, false, 12, 'weg']);
+  const cards = [dog, { id: 'b', de: 'Katze', en: 'cat' }, { id: 'c', de: 'Maus', en: 'mouse' },
+    { id: 'alt', de: 'alt', en: 'old', wrong: 2, box: 1, score: -2 }, { id: 'gut', de: 'gut', en: 'good', wrong: 2, box: 4, score: 3 }];
+  const open = C.openMistakes(h, { cards });
+  assert.deepEqual(open.map(m => [m.id, m.need]), [['b', 2], ['a', 2], ['c', 1], ['alt', 1]]);
+  assert.equal(open[0].de, 'Katze');
+  assert.ok(!C.openMistakes(h.concat(hist([9, true, 12, 'alt'])), { cards }).some(m => m.id === 'alt'));
+});
+
+test('Elternbericht nennt offene und erledigte Fehlerwörter', () => {
+  const h = hist([4, false], [4, false, 12, 'b'], [5, true, 12, 'b'], [6, true, 12, 'b']);
+  const html = C.renderReportHtml(C.report(h), {});
+  assert.ok(html.includes('Fehlerwörter, die noch offen sind') && html.includes('noch an 2 Tagen richtig'));
+  assert.ok(html.includes('1 früheres Fehlerwort sitzt jetzt wieder'));
+});

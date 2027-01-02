@@ -10,6 +10,8 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/games.css">
+<link rel="stylesheet" href="css/practice.css">
+<link rel="stylesheet" href="css/stories.css">
 </head>
 <body>
 <main>
@@ -29,13 +31,20 @@
     <p class="banner hidden" id="todayDone"></p>
     <button type="button" class="cta" id="btnToday"><span id="todayTitle">Heute trainieren</span><small id="todaySub"></small></button>
     <button type="button" class="btn soft wide hidden" id="btnExtra">Extra-Runde</button>
+    <button type="button" class="btn soft wide hidden" id="btnOther"></button>
   </div>
+  <div class="panel plan-box hidden" id="planBox"></div>
+  <p class="banner big party hidden" id="goalParty" role="status"></p>
 
   <div class="panel">
     <div class="week" id="weekDots"></div>
     <div class="level"><b id="levelName"></b><span id="levelText" class="hint"></span></div>
     <div class="bar level-bar"><div id="levelFill"></div></div>
+    <p class="goal-line hidden" id="goalLine"></p>
   </div>
+
+  <button type="button" class="mini-card hidden" id="nextTest"></button>
+  <button type="button" class="btn soft wide hidden" id="btnSuggest"></button>
 
   <h2>Spiele</h2>
   <div class="game-grid" id="gameGrid"></div>
@@ -51,6 +60,57 @@
     <div class="chips" id="lessonChips"></div>
   </details>
 </section>
+
+<!-- ÜBEN -->
+<section id="viewLearn" class="hidden">
+  <h1>Üben</h1>
+  <div class="panel">
+    <h2>Klassenarbeit</h2>
+    <div id="testList"></div>
+    <button type="button" class="btn soft wide" id="btnTestNew">+ Klassenarbeit eintragen</button>
+    <div id="testForm" class="preview hidden">
+      <h3 id="testFormTitle">Neue Klassenarbeit</h3>
+      <label class="lbl">Name<input type="text" id="testTitle" maxlength="40" autocomplete="off"></label>
+      <label class="lbl">Datum<input type="date" id="testDate"></label>
+      <span class="lbl">Lektionen</span>
+      <div class="chips" id="testChips"></div>
+      <p class="msg hidden" id="testMsg" role="status"></p>
+      <div class="row">
+        <button type="button" class="btn good" id="btnTestSave">✓ Speichern</button>
+        <button type="button" class="btn soft" id="btnTestCancel">Abbruch</button>
+      </div>
+    </div>
+    <details id="pastBox" class="past hidden">
+      <summary>Vorbei</summary>
+      <div id="pastList"></div>
+    </details>
+  </div>
+
+  <div id="practiceBox" class="hidden">
+    <button type="button" class="cta" id="btnCheckUnit"><span>Unit-Check</span><small>14 gemischte Aufgaben: Was kann ich schon?</small></button>
+    <h2>Übungen</h2>
+    <ul class="entries" id="topicList"></ul>
+  </div>
+
+  <div id="storyBox" class="hidden">
+    <h2>Geschichten</h2>
+    <ul class="entries" id="storyList"></ul>
+  </div>
+
+  <h2>Sprechen</h2>
+  <div class="panel">
+    <button type="button" class="btn primary wide" id="btnStudio">🎤 Sprech-Studio</button>
+    <p class="hint center" id="studioHint"></p>
+  </div>
+
+  <h2>Probe-Klausuren</h2>
+  <div class="panel">
+    <button type="button" class="btn soft wide" id="btnExams">📝 Zu den Probe-Klausuren</button>
+  </div>
+</section>
+
+<!-- ÜBUNG / GESCHICHTE -->
+<section id="viewStudy" class="hidden"></section>
 
 <!-- HÜPFI -->
 <section id="viewPet" class="hidden">
@@ -237,6 +297,40 @@
     <p class="hint">Stufe 4 und 5 heißt „sitzt“. Ein Wort kommt nach 1, 3, 7, 16 und 35 Tagen wieder.</p>
   </div>
 
+  <div class="panel hidden" id="parentPlan">
+    <h2>Klassenarbeit</h2>
+    <div id="parentPlanBody"></div>
+  </div>
+
+  <div class="panel hidden" id="skillBox">
+    <h2>Übungen und Geschichten</h2>
+    <ul class="list" id="skillList"></ul>
+    <p class="hint" id="storySummary"></p>
+  </div>
+
+  <div class="panel">
+    <h2>Wochenziel</h2>
+    <label class="lbl">Trainingstage pro Woche
+      <select id="goalDays">
+        <option value="0">Aus</option>
+        <option value="1">1 Tag</option>
+        <option value="2">2 Tage</option>
+        <option value="3">3 Tage</option>
+        <option value="4">4 Tage</option>
+        <option value="5">5 Tage</option>
+        <option value="6">6 Tage</option>
+        <option value="7">7 Tage</option>
+      </select>
+    </label>
+    <label class="lbl">Belohnung<input type="text" id="goalReward" maxlength="40" autocomplete="off" placeholder="z. B. zusammen Eis essen"></label>
+    <button type="button" class="btn primary wide" id="btnGoal">Wochenziel speichern</button>
+    <p class="msg hidden" id="goalMsg" role="status"></p>
+    <div id="goalWeeksBox" class="hidden">
+      <h3>Geschaffte Wochen</h3>
+      <ul class="list" id="goalWeeks"></ul>
+    </div>
+  </div>
+
   <div class="panel">
     <h2>Auswertung</h2>
     <p class="hint">Alle Antworten seit dem letzten Zurücksetzen. Die Daten bleiben auf diesem Gerät.</p>
@@ -246,10 +340,31 @@
     </div>
     <p id="repSummary"></p>
     <div id="repTable" class="table-wrap"></div>
-    <h3>Häufigste Fehlerwörter</h3>
+    <h3>Fehlerwörter, die noch offen sind</h3>
     <ol class="list" id="repMistakes"></ol>
+    <p class="hint" id="repSolved"></p>
     <button type="button" class="btn primary wide" id="btnReportPrint">📄 Bericht für die Eltern öffnen</button>
     <p class="msg err hidden" id="repMsg" role="status"></p>
+  </div>
+
+  <div class="panel">
+    <h2>Sicherung</h2>
+    <p class="hint">Eine Datei mit allem: Wörter, Lernstand, Figur, Arbeiten, Wochenziel.</p>
+    <p id="backupLast"></p>
+    <p class="banner hidden" id="backupHint">Zeit für eine neue Sicherung.</p>
+    <button type="button" class="btn primary wide" id="btnBackup">💾 Sichern</button>
+    <button type="button" class="btn soft wide hidden" id="btnShare">📤 Teilen</button>
+    <label class="btn soft wide filebtn">📂 Zurückholen<input type="file" id="restoreFile" accept=".json,.txt,application/json,text/plain"></label>
+    <div id="restoreBox" class="preview hidden">
+      <div id="restoreInfo" class="table-wrap"></div>
+      <p><b>Den jetzigen Stand durch die Datei ersetzen?</b></p>
+      <div class="row">
+        <button type="button" class="btn good" id="btnRestoreOk">Ja, ersetzen</button>
+        <button type="button" class="btn soft" id="btnRestoreCancel">Abbruch</button>
+      </div>
+    </div>
+    <p class="msg hidden" id="backupMsg" role="status"></p>
+    <button type="button" class="btn soft wide hidden" id="btnUndo">↩️ Rückgängig (Stand vor dem Zurückholen)</button>
   </div>
 
   <div class="panel">
@@ -293,6 +408,7 @@
 
 <!-- PROBE-KLAUSUR -->
 <section id="viewExam" class="hidden">
+  <button type="button" class="btn soft back" id="examBack">‹ Üben</button>
   <h1>Probe-Klausur</h1>
   <div class="panel">
     <h2>Vorgegebene Klausuren (Schuljahr 5)</h2>
@@ -325,8 +441,8 @@
 
 <nav class="tabbar" id="tabbar" aria-label="Bereiche">
   <button type="button" data-view="viewStart"><span aria-hidden="true">🏠</span>Start</button>
+  <button type="button" data-view="viewLearn"><span aria-hidden="true">✏️</span>Üben</button>
   <button type="button" data-view="viewPet"><span aria-hidden="true">🟠</span><span id="tabPet">Hüpfi</span></button>
-  <button type="button" data-view="viewExam"><span aria-hidden="true">📝</span>Klausur</button>
   <button type="button" data-view="viewWords"><span aria-hidden="true">📚</span>Wörter</button>
   <button type="button" data-view="viewParents"><span aria-hidden="true">📊</span>Eltern</button>
 </nav>
@@ -334,11 +450,17 @@
 <script src="js/core.js"></script>
 <script src="js/learn.js"></script>
 <script src="js/game.js"></script>
+<script src="js/planner.js"></script>
+<script src="js/backup.js"></script>
 <script src="js/bundles.js"></script>
 <script src="js/extras.js"></script>
 <script src="js/prompts.js"></script>
 <script src="js/sentences.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/plans.js"></script>
 <script src="js/speak.js"></script>
+<script src="js/practice.js"></script>
+<script src="js/stories.js"></script>
 <script src="js/games.js"></script>
 <script src="js/train.js"></script>
 <script src="js/app.js"></script>

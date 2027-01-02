@@ -251,3 +251,9 @@ test('Übersichten', () => {
   assert.deepEqual(L.troubleCards(cards).map(c => c.id), ['c', 'b']);
   assert.deepEqual(L.lessonProgress([]), []);
 });
+
+test('grade new: unbekanntes neues Wort ist begonnen, aber kein Fehler', () => {
+  const c = card('Hund', 'dog');
+  L.grade(c, 'new', NOW);
+  assert.deepEqual([c.box, c.due, c.wrong || 0, c.score || 0, c.started], [1, L.addDays(TODAY, 1), 0, 0, TODAY]);
+});

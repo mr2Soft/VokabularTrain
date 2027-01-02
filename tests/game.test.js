@@ -25,15 +25,15 @@ test('ensure repariert kaputte Felder', () => {
   assert.deepStrictEqual(g.badges, {});
 });
 
-test('Sterne: Training 2, Wiederholung 1, freies Spiel höchstens 20 am Tag', () => {
+test('Sterne: Training 2, Wiederholung 1, freies Spiel höchstens 40 am Tag', () => {
   const g = G.ensure({});
   assert.strictEqual(G.award(g, { kind: 'training', now: NOW }), 2);
   assert.strictEqual(G.award(g, { kind: 'retry', now: NOW }), 1);
   let free = 0;
-  for (let i = 0; i < 30; i++) free += G.award(g, { kind: 'free', now: NOW });
-  assert.strictEqual(free, 20);
+  for (let i = 0; i < 50; i++) free += G.award(g, { kind: 'free', now: NOW });
+  assert.strictEqual(free, 40);
   assert.strictEqual(G.award(g, { kind: 'free', now: at(2027, 1, 11) }), 1);
-  assert.deepStrictEqual([g.stars, g.earned], [24, 24]);
+  assert.deepStrictEqual([g.stars, g.earned], [44, 44]);
 });
 
 test('finishDay gibt den Bonus einmal am Tag', () => {

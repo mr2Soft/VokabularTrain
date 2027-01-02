@@ -63,15 +63,21 @@
     const today = core.dayKey(t);
     migrate([card], t);
     const box = card.box;
+    card.graded = today;   // zuletzt abgefragt: der Lernplan fragt nicht zweimal am selben Tag
     if (box === 0 && !card.started) card.started = today;
+    // Schon an einem anderen Tag gewusst (hit) und heute daneben: am letzten Lerntag kommt es gleich nochmal.
+    if (result === 'wrong' && (box >= 2 || card.slip || (card.hit && card.hit !== today))) card.slip = today;
+    if (result === 'right') card.hit = today;
     if (result === 'right') {
       card.box = Math.min(MAX_BOX, box + 1);
       card.due = addDays(today, INTERVALS[card.box]);
+      if (card.box >= 2) delete card.slip;
     } else {
       card.box = result === 'assisted' ? Math.max(1, box) : Math.max(1, box - 2);
       card.due = addDays(today, 1);
     }
-    core.applyAnswer(card, result !== 'wrong');
+    // 'new': ein nie gelerntes Wort noch nicht zu kennen ist kein Fehler.
+    if (result !== 'new') core.applyAnswer(card, result !== 'wrong');
     return card;
   }
 
@@ -323,6 +329,28 @@
     return fallbackTask(card, all, box === 0 ? 'en-de' : 'de-en', rng);
   }
 
+  /** Schnell-Check für ein neues Wort (Deutsch -> Englisch); "probe" erlaubt "Weiß ich nicht". */
+  function probeTask(card, allCards, opts) {
+    const rng = (opts && opts.rng) || Math.random;
+    return Object.assign(fallbackTask(card, allCards || [], 'de-en', rng), { probe: true });
+  }
+
+  /** Kontrolle in der Klassenarbeits-Runde: selbst abrufen statt aus drei Antworten raten. */
+  function checkTask(card, allCards, opts) {
+    const rng = (opts && opts.rng) || Math.random;
+    const all = allCards || [];
+    const letters = () => lettersTask(card, rng);
+    const type = () => (typeable(card) ? plainTask('type', card) : null);
+    const gap = () => gapTask(card, all, rng);
+    const makers = boxOf(card) <= 1 ? [letters, type, gap]
+      : core.shuffle([letters, type, gap], rng).concat(() => buildTask(card, rng));
+    for (const make of makers) {
+      const task = make();
+      if (task) return task;
+    }
+    return buildTask(card, rng) || fallbackTask(card, all, 'de-en', rng);
+  }
+
   /** Wiederholung nach einem Fehler: gleiche Karte, leichtere Art. */
   function retryTask(task, allCards, opts) {
     const o = opts || {};
@@ -337,22 +365,32 @@
 
   // ---------- Tagesrunde ----------
 
-  /** Was steht heute an? Jede neue Karte belegt 2 Plätze (zeigen und abfragen). */
+  /**
+   * Was steht heute an? Jede neue Karte belegt 2 Plätze (zeigen und abfragen).
+   * opts.newPerDay: eigene Zahl neuer Wörter am Tag (Klassenarbeit).
+   * opts.alsoDue(card): begonnene Karte auch ohne Fälligkeit mitnehmen; dann schwache zuerst.
+   */
   function plan(cards, opts) {
     const o = opts || {};
     const today = core.dayKey(timeOf(o.now));
     const size = SESSION_SIZES[o.size] || (o.size == null ? SESSION_SIZES.normal : Math.max(0, o.size));
-    const dueAll = cards.filter(c => boxOf(c) > 0 && (!c.due || c.due <= today))
-      .sort((a, b) => {
-        const x = a.due || '', y = b.due || '';
-        return x < y ? -1 : x > y ? 1 : boxOf(a) - boxOf(b);
-      });
+    const perDay = Number.isFinite(o.newPerDay) ? Math.max(0, Math.floor(o.newPerDay)) : NEW_PER_DAY;
+    const also = typeof o.alsoDue === 'function' ? o.alsoDue : null;
+    const isDue = c => boxOf(c) > 0 && (!c.due || c.due <= today);
+    const byDue = (a, b) => {
+      const x = a.due || '', y = b.due || '';
+      return x < y ? -1 : x > y ? 1 : boxOf(a) - boxOf(b);
+    };
+    const weakest = (a, b) => boxOf(a) - boxOf(b) || (a.score || 0) - (b.score || 0) || (b.wrong || 0) - (a.wrong || 0);
+    const dueAll = cards.filter(c => isDue(c) || (also !== null && boxOf(c) > 0 && also(c))).sort(also ? weakest : byDue);
+    const behind = cards.filter(isDue).length;   // nur wirklich Fälliges bremst neue Wörter
     const freshAll = cards.filter(c => boxOf(c) === 0);
-    const newLeft = Math.max(0, NEW_PER_DAY - cards.filter(c => c.started === today).length);
-    const cap = dueAll.length > TOO_MANY_DUE ? 0 : dueAll.length > MANY_DUE ? 1 : newLeft;
+    const newLeft = Math.max(0, perDay - cards.filter(c => c.started === today).length);
+    const cap = behind > TOO_MANY_DUE ? 0 : behind > MANY_DUE ? 1 : newLeft;
     const maxNew = Math.min(freshAll.length, newLeft, cap);
 
-    const reserved = Math.min(maxNew, Math.floor(size / 6));   // höchstens 1/3 der Plätze
+    // Höchstens 1/3 der Plätze für neue Wörter, vor einer Arbeit mit viel Neuem die Hälfte.
+    const reserved = Math.min(maxNew, Math.floor(size / (perDay > NEW_PER_DAY ? 4 : 6)));
     const firstDue = Math.min(dueAll.length, size - 2 * reserved);
     const newCount = Math.min(maxNew, Math.floor((size - firstDue) / 2));
     const dueCount = Math.min(dueAll.length, size - 2 * newCount);
@@ -385,7 +423,7 @@
     return out;
   }
 
-  /** Aufgabenliste einer Runde. opts: { now, size, rng, canSpeak, extra, allCards } */
+  /** Aufgabenliste einer Runde. opts: { now, size, rng, canSpeak, extra, allCards, newPerDay, alsoDue } */
   function buildSession(cards, opts) {
     const o = opts || {};
     const rng = o.rng || Math.random;
@@ -431,15 +469,15 @@
     return counts;
   }
 
-  /** Schwierige Wörter, schwerste zuerst. */
-  function troubleCards(cards) {
-    return cards.filter(c => boxOf(c) > 0 && boxOf(c) <= 2 && (c.wrong || 0) > 0)
-      .sort((a, b) => b.wrong - a.wrong || (a.score || 0) - (b.score || 0) || boxOf(a) - boxOf(b));
+  /** Noch offene Fehlerwörter (core.openMistakes), die dringendsten zuerst. */
+  function troubleCards(cards, history) {
+    const byId = new Map(cards.map(c => [c.id, c]));
+    return core.openMistakes(history, { cards }).map(m => byId.get(m.id));
   }
 
   return {
     INTERVALS, SESSION_SIZES, NEW_PER_DAY,
-    addDays, isMastered, migrate, grade, freePlayAnswer, plan, buildSession, taskFor, retryTask,
+    addDays, isMastered, migrate, grade, freePlayAnswer, plan, buildSession, taskFor, probeTask, checkTask, retryTask,
     variants, typeTarget, checkTyped, sameSentence, lessonProgress, boxCounts, troubleCards
   };
 });

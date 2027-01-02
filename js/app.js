@@ -3,8 +3,13 @@
   'use strict';
   const C = window.VocabCore, L = window.VocabLearn, G = window.VocabGame;
   const T = window.VocabTrain, S = window.VocabSpeak;
+  const P = window.VocabPlanner, B = window.VocabBackup;
+  // Übungen und Geschichten: erst beim Benutzen nachsehen, die App läuft auch ohne.
+  const practiceApi = () => window.VocabPractice || null;
+  const storiesApi = () => window.VocabStories || null;
   const { el, button } = T;
   const KEY = 'vokabel-huepfball.v1';
+  const UNDO_KEY = KEY + '.vorher';   // Stand vor dem letzten Zurückholen
 
   // Startvokabeln (Beispiele). "sie" hat zwei Bedeutungen, daher zwei Einträge.
   const SEED = [
@@ -111,32 +116,41 @@
   }
 
   // ---------- Bereiche ----------
-  const views = ['viewStart', 'viewPet', 'viewTrain', 'viewGame', 'viewQuiz', 'viewResult', 'viewWords', 'viewParents', 'viewExam'];
-  const TABS = ['viewStart', 'viewPet', 'viewExam', 'viewWords', 'viewParents'];
+  const views = ['viewStart', 'viewLearn', 'viewPet', 'viewTrain', 'viewStudy', 'viewGame', 'viewQuiz', 'viewResult',
+    'viewWords', 'viewParents', 'viewExam'];
+  const TABS = ['viewStart', 'viewLearn', 'viewPet', 'viewWords', 'viewParents'];
+  const PARENT = { viewExam: 'viewLearn' };   // Unterseiten mit Leiste
+  let current = 'viewStart';
   function show(id) {
+    current = id;
+    const tab = PARENT[id] || id;
+    const bar = TABS.includes(tab);
     views.forEach(v => $(v).classList.toggle('hidden', v !== id));
-    $('tabbar').classList.toggle('hidden', !TABS.includes(id));
-    document.body.classList.toggle('playing', !TABS.includes(id));
+    $('tabbar').classList.toggle('hidden', !bar);
+    document.body.classList.toggle('playing', !bar);
     $('tabbar').querySelectorAll('button').forEach(b => {
-      if (b.dataset.view === id) b.setAttribute('aria-current', 'page');
+      if (b.dataset.view === tab) b.setAttribute('aria-current', 'page');
       else b.removeAttribute('aria-current');
     });
     window.scrollTo(0, 0);
   }
   const RENDER = {
     viewStart: () => renderStart(),
+    viewLearn: () => renderLearn(),
     viewPet: () => renderPet(),
     viewExam: () => renderExamSetup(),
     viewWords: () => renderWords(),
     viewParents: () => renderParents()
   };
   function open(id) {
-    ['ioMsg', 'exMsg', 'addMsg', 'promptMsg', 'setMsg', 'repMsg'].forEach(m => $(m).classList.add('hidden'));
+    ['ioMsg', 'exMsg', 'addMsg', 'promptMsg', 'setMsg', 'repMsg', 'goalMsg', 'backupMsg'].forEach(m => $(m).classList.add('hidden'));
     $('promptOut').classList.add('hidden');
+    if (id !== 'viewStart') party = '';   // Wochenziel wird nur einmal gefeiert
     RENDER[id]();
     show(id);
   }
   const goHome = () => open('viewStart');
+  const goLearn = () => open('viewLearn');
 
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
 
@@ -200,8 +214,16 @@
   // ---------- Start ----------
   let startLine = null;
 
-  function todayPlan() {
-    return L.plan(pool(), { now: Date.now(), size: state.settings.size });
+  function todayPlan(cards) {
+    return L.plan(cards || pool(), { now: Date.now(), size: state.settings.size });
+  }
+
+  /** Die nächste Arbeit mit Wörtern und ihr Stand, oder null. Dann IST der Lernplan das Tagestraining. */
+  function activePlan(now) {
+    const test = P.nextTest(state.tests, now);
+    if (!test) return null;
+    const plan = P.testPlan(state.cards, test, now);
+    return plan.total ? { test, plan } : null;
   }
 
   function renderStart() {
@@ -211,6 +233,7 @@
     const done = game.days.includes(today);
     const streak = G.streak(game.days, now);
     const cards = pool();
+    const active = activePlan(now);
     const p = todayPlan();
     const count = p.due.length + 2 * p.fresh.length;
 
@@ -231,8 +254,14 @@
     banner.classList.toggle('hidden', !done);
     banner.textContent = '🎉 Für heute geschafft!';
     btn.disabled = cards.length === 0;
+    $('btnExtra').textContent = 'Extra-Runde';
     $('btnExtra').classList.toggle('hidden', !done || count === 0);
-    if (!cards.length) {
+    $('btnExtra').onclick = () => startTraining({ extra: true });
+    btn.onclick = () => startTraining({ extra: !!btn.dataset.extra });
+    $('btnOther').classList.add('hidden');
+    $('planBox').classList.add('hidden');
+    if (active) renderPlanStart(active);
+    else if (!cards.length) {
       btn.dataset.extra = '';
       $('todayTitle').textContent = 'Heute trainieren';
       $('todaySub').textContent = state.cards.length ? 'Wähle unten unter „Welche Wörter?“ etwas aus.' : 'Trag zuerst unter „Wörter“ welche ein.';
@@ -247,6 +276,9 @@
     }
 
     renderWeek(game, now, streak);
+    renderGoalLine(now);
+    renderNextTest(now, active);
+    renderSuggestion();
     const stage = G.stageOf(game.earned);
     $('levelName').textContent = stage.name;
     $('levelText').textContent = stage.next === null ? 'Höchste Stufe!' : 'noch ' + (stage.next - game.earned) + ' ⭐ bis zur nächsten Stufe';
@@ -296,24 +328,52 @@
   }
 
   // ---------- Training ----------
+  let trainBack = 'viewStart';
+
+  /** Nach der Runde: was vom Lernplan heute noch offen ist. */
+  function planMore(test) {
+    const plan = P.testPlan(state.cards, test, Date.now());
+    if (plan.phase === 'test' || plan.phase === 'past') return null;
+    if (plan.today.tasks) {
+      return {
+        text: 'Für heute noch ' + plural(plan.today.rounds, 'Runde', 'Runden') + ' (ca. ' + plural(plan.today.minutes, 'Minute', 'Minuten') + ').',
+        label: 'Nächste Runde', start: () => startTraining({ test })
+      };
+    }
+    return {
+      text: '🎉 Tagespensum geschafft!',
+      label: plan.newLeft ? 'Vorarbeiten' : '', start: () => startTraining({ test, ahead: true })
+    };
+  }
+
+  /** opts: { extra, lesson, test, ahead, cards } */
   function startTraining(opts) {
     const o = opts || {};
     const now = Date.now();
-    const cards = o.lesson != null ? state.cards.filter(c => (c.lesson || '') === o.lesson) : pool();
-    if (!cards.length) return;
-    const p = todayPlan();
-    const nothingDue = p.due.length + p.fresh.length === 0;
-    const own = L.plan(cards, { now, size: state.settings.size });
-    const extra = !!o.extra || own.due.length + own.fresh.length === 0;
-    const tasks = L.buildSession(cards, {
-      now, size: state.settings.size, canSpeak: canSpeak(), extra, allCards: state.cards
-    });
+    const size = state.settings.size;
+    let tasks, countsDay = true;
+    if (o.test) {
+      tasks = P.testSession(state.cards, o.test, {
+        now, canSpeak: canSpeak(), allCards: state.cards, ahead: o.ahead, lesson: o.lesson
+      });
+    } else {
+      const cards = o.cards || (o.lesson != null ? state.cards.filter(c => (c.lesson || '') === o.lesson) : pool());
+      if (!cards.length) return;
+      const p = todayPlan();
+      const nothingDue = p.due.length + p.fresh.length === 0;
+      const own = L.plan(cards, { now, size });
+      const extra = !!o.extra || own.due.length + own.fresh.length === 0;
+      tasks = L.buildSession(cards, { now, size, canSpeak: canSpeak(), extra, allCards: state.cards });
+      countsDay = !extra || nothingDue;
+    }
     if (!tasks.length) return;
+    if (TABS.includes(current)) trainBack = current;
     show('viewTrain');
     T.start({
       host: $('viewTrain'), tasks, state, canSpeak, speak, hush, save, spoken: noteSpoken, rated: noteRating,
-      countsDay: !extra || nothingDue,
-      onExit: goHome
+      countsDay,
+      more: o.test ? () => planMore(o.test) : null,
+      onExit: () => open(trainBack)
     });
   }
 
@@ -336,6 +396,7 @@
   // ---------- Spiele ----------
   const games = () => (window.VocabGames && window.VocabGames.LIST) || [];
   let gameRun = null;
+  let gameBack = 'viewStart';
 
   function gameContext(cards, run) {
     const game = state.game;
@@ -343,7 +404,7 @@
     return {
       cards,
       allCards: state.cards,
-      trouble: L.troubleCards(cards),
+      trouble: L.troubleCards(cards, state.history),
       rng: Math.random,
       canSpeak: canSpeak(),
       speak,
@@ -388,6 +449,7 @@
   }
 
   function startGame(def) {
+    if (TABS.includes(current)) gameBack = current;
     stopGame();
     const cards = pool();
     const run = { def, stars: 0, over: false, stop: null };
@@ -425,7 +487,7 @@
     badges.forEach(b => panel.appendChild(el('p', 'banner', b.icon + ' Neues Abzeichen: ' + b.name)));
     box.append(hero, panel,
       button('btn primary wide', 'Nochmal', () => startGame(run.def)),
-      button('btn soft wide', 'Zur Übersicht', () => { stopGame(); goHome(); }));
+      button('btn soft wide', 'Zur Übersicht', () => { stopGame(); open(gameBack); }));
     window.scrollTo(0, 0);
   }
 
@@ -450,6 +512,667 @@
       try { reason = def.usable(cards, ctx) || ''; } catch (e) { console.error(e); reason = 'Gerade nicht verfügbar'; }
       tile(def.icon, def.title, def.text, reason, () => startGame(def));
     });
+  }
+
+  // ---------- Übungen und Geschichten ----------
+  let studyStop = null;
+
+  function stopStudy() {
+    const stop = studyStop;
+    studyStop = null;
+    hush();
+    if (typeof stop === 'function') {
+      try { stop(); } catch (e) { console.error(e); }
+    }
+    $('viewStudy').replaceChildren();
+  }
+
+  /** Sprechfeld für Übungen und Geschichten; ein Stern fürs Sprechen. Gibt stop() zurück. */
+  function speakPanel(host, opts) {
+    const o = opts || {};
+    let counted = false;
+    const count = () => {
+      if (counted) return;
+      counted = true;
+      state.game.spoken++;
+      G.award(state.game, { kind: 'free', now: Date.now() });
+      save();
+    };
+    return S.panel(host, Object.assign({
+      tip: S.soundTip(o.text, ''), canSpeak: canSpeak(), speak, hush, recorder: S.createRecorder()
+    }, o, {
+      onRecorded() { count(); if (o.onRecorded) o.onRecorded(); },
+      onRated(rating) { count(); if (o.onRated) o.onRated(rating); }
+    }));
+  }
+
+  /** Übung oder Geschichte in einem frischen Feld starten; back = wohin beim Beenden. */
+  function runStudy(start, back) {
+    stopStudy();
+    const host = el('div');
+    $('viewStudy').appendChild(host);
+    show('viewStudy');
+    const leave = () => { stopStudy(); open(back); };
+    try {
+      studyStop = start(host, {
+        host, state, canSpeak: canSpeak(), speak, hush, save, speakPanel,
+        award() {
+          const stars = G.award(state.game, { kind: 'free', now: Date.now() });
+          save();
+          return stars;
+        },
+        onExit: leave
+      });
+    } catch (e) {
+      console.error(e);
+      leave();
+    }
+  }
+
+  function startPractice(topic, back) {
+    const api = practiceApi();
+    if (!api) return;
+    const from = back || (TABS.includes(current) ? current : 'viewLearn');
+    runStudy((host, env) => api.start(Object.assign(env, {
+      topic, openTopic: id => startPractice(id, from)
+    })), from);
+  }
+
+  function startStory(story) {
+    const api = storiesApi();
+    // Der Satz steht schon in der Geschichte: Sprechfeld ohne eigene Wortkarte.
+    if (api) runStudy((host, env) => api.start(Object.assign(env, {
+      story, speakPanel: (box, o) => speakPanel(box, Object.assign({ compact: true }, o))
+    })), 'viewLearn');
+  }
+
+  function topicStatus() {
+    const api = practiceApi();
+    if (!api) return [];
+    try { return api.status(state) || []; } catch (e) { console.error(e); return []; }
+  }
+  const stories = () => (storiesApi() && storiesApi().LIST) || [];
+  const storyState = id => (state.stories && Object.prototype.hasOwnProperty.call(state.stories, id) && state.stories[id]) || null;
+
+  const canText = t => (/^ich\b/i.test(t.can) ? t.can : 'Ich kann ' + t.can);
+  const LEVELS = { new: 'neu', started: 'am Üben', good: '✓ kann ich' };
+  const levelLabel = t => (LEVELS[t.level] || LEVELS.new) + (t.level !== 'new' && t.best != null && t.id !== 'me' ? ' · ' + Math.round(t.best) + ' %' : '');
+
+  /** Zeile mit Symbol, Titel, Unterzeile und Stand. */
+  function entry(icon, title, sub, mark, markClass, onClick) {
+    const b = button('station entry', null, onClick);
+    const mid = el('span', 'station-body');
+    mid.append(el('b', null, title));
+    if (sub) mid.append(el('span', 'hint', sub));
+    if (mark) mid.append(el('span', 'mark ' + markClass, mark));
+    b.append(el('span', 'dot', icon), mid);
+    return b;
+  }
+
+  // ---------- Üben ----------
+  function renderLearn() {
+    closeTestForm();
+    renderTests();
+
+    const topics = topicStatus();
+    $('practiceBox').classList.toggle('hidden', !topics.length);
+    const ul = $('topicList');
+    ul.innerHTML = '';
+    topics.forEach(t => {
+      const li = el('li');
+      li.appendChild(entry(t.icon, t.title, canText(t), levelLabel(t), t.level, () => startPractice(t.id)));
+      ul.appendChild(li);
+    });
+
+    const list = stories();
+    $('storyBox').classList.toggle('hidden', !list.length);
+    const sl = $('storyList');
+    sl.innerHTML = '';
+    list.forEach(story => {
+      const s = storyState(story.id);
+      const read = !!(s && s.read);
+      const mark = read ? '✓ gelesen' + (s.best != null ? ' · Fragen ' + Math.round(s.best) + ' %' : '') : 'neu';
+      const li = el('li');
+      li.appendChild(entry(story.icon, story.title, story.level === 2 ? 'etwas länger' : 'leicht', mark,
+        read ? 'good' : 'new', () => startStory(story)));
+      sl.appendChild(li);
+    });
+
+    const sp = S.GAME;
+    const reason = sp.usable(pool());
+    $('btnStudio').disabled = !!reason;
+    $('studioHint').textContent = reason || 'Wörter und Sätze hören, aufnehmen, vergleichen';
+  }
+
+  // ---------- Klassenarbeiten ----------
+  let editing = null;        // ID der bearbeiteten Arbeit ('' = neu)
+  let formLessons = [];
+
+  const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+  function fmtTestDay(key) {
+    if (!P.isDay(key)) return 'ohne Datum';
+    const [y, m, d] = key.split('-').map(Number);
+    return WEEKDAYS[new Date(y, m - 1, d, 12).getDay()] + ', ' + C.fmtDay(key);
+  }
+  const daysText = n => (n === 0 ? 'heute' : n === 1 ? 'morgen' : 'noch ' + n + ' Tage');
+  const PHASES = { learn: 'Lernen', firm: 'Festigen', buffer: 'Puffer', test: 'Arbeit', past: 'vorbei' };
+  const shortDay = key => fmtTestDay(key).replace(/\d{4}$/, '');
+  const shortLesson = l => (l ? l.replace(/^\d+:\s*/, '') : 'Ohne Lektion');
+
+  /** Merkt Starttag und Wortzahl: daran misst der Plan Vorsprung und Rückstand. */
+  function baseline(test) {
+    if (P.isDay(test.from)) return;
+    const today = C.dayKey(Date.now());
+    const cards = P.testCards(state.cards, test);
+    test.from = today;
+    test.goal0 = cards.filter(c => !(c.box > 0) || c.started === today).length;
+    test.total0 = cards.length;
+  }
+
+  const openWhere = plan => plan.openLessons.filter(l => l.n).slice(0, 2)
+    .map(l => shortLesson(l.lesson) + ' (' + l.n + ')').join(' und ');
+
+  /** Ein freundlicher Satz zum Stand, für das Kind. */
+  function statusText(plan) {
+    if (plan.phase === 'past') return 'vorbei';
+    if (plan.state === 'done') return '🎉 Alle Wörter sind bereit!';
+    if (plan.phase === 'test') return 'Heute ist die Arbeit. Viel Erfolg!';
+    if (plan.state === 'behind') {
+      const words = plural(-plan.diff, 'Wort', 'Wörter');
+      if (!plan.today.tasks) return 'Für heute fertig. Den Rest (' + words + ') verteilt die App auf die nächsten Tage.';
+      return 'Noch offen von gestern: ' + words + '. Am meisten in ' + openWhere(plan) + '.';
+    }
+    if (plan.state === 'ahead') {
+      return '🚀 Du bist ' + (plan.aheadDays ? plural(plan.aheadDays, 'Tag', 'Tage') : plural(plan.diff, 'Wort', 'Wörter')) + ' voraus.';
+    }
+    return '✓ Du bist im Plan.';
+  }
+
+  function stack(group) {
+    const bar = el('span', 'stack');
+    [['ready', group.ready], ['shaky', group.shaky], ['fresh', group.fresh]].forEach(([cls, n]) => {
+      if (!n) return;
+      const part = el('i', cls);
+      part.style.flexGrow = String(n);
+      bar.appendChild(part);
+    });
+    bar.setAttribute('aria-label', group.ready + ' bereit, ' + group.shaky + ' wackelig, ' + group.fresh + ' neu');
+    return bar;
+  }
+  const counts = g => g.ready + ' bereit · ' + g.shaky + ' wackelig · ' + g.fresh + ' neu';
+
+  function scheduleTable(test, plan) {
+    const table = el('table', 'schedule');
+    const row = (cells, tag, cls) => {
+      const tr = el('tr', cls);
+      cells.forEach(c => tr.appendChild(el(tag || 'td', null, c)));
+      table.appendChild(tr);
+    };
+    row(['Tag', 'Phase', 'neu', 'Min.'], 'th');
+    const today = C.dayKey(Date.now());
+    plan.schedule.forEach(d => {
+      const finished = d.day === today && !d.fresh && !d.checks;
+      row([d.day === today ? 'heute' : shortDay(d.day), PHASES[d.phase], finished ? '✓' : String(d.fresh), finished ? '✓' : String(d.minutes)],
+        'td', d.day === today ? 'now' : '');
+    });
+    row([shortDay(test.date), PHASES.test, '–', '–']);
+    const wrap = el('div', 'table-wrap');
+    wrap.appendChild(table);
+    return wrap;
+  }
+
+  function testCard(test, now) {
+    const plan = P.testPlan(state.cards, test, now);
+    const box = el('div', 'test-card');
+    box.dataset.id = test.id;
+    const past = plan.phase === 'past';
+    box.append(el('h3', null, test.title),
+      el('p', 'test-days', fmtTestDay(test.date) + (past ? '' : ' · ' + daysText(plan.daysLeft))));
+    if (test.note && !past) box.appendChild(button('linkbtn test-note', 'Genaues Datum bekannt? Hier ändern.', () => openTestForm(test)));
+    if (!plan.total) {
+      box.appendChild(el('p', 'msg err', 'Zu diesen Lektionen gibt es keine Wörter.'));
+    } else {
+      const all = { ready: plan.ready, shaky: plan.shaky, fresh: plan.newLeft };
+      box.append(stack(all), el('p', 'test-ready', counts(all)));
+      if (!past) {
+        box.appendChild(el('p', 'state ' + plan.state, statusText(plan)));
+        const label = plan.phase === 'test' ? 'Kurz warm machen' : plan.today.tasks ? 'Für die Arbeit üben'
+          : plan.newLeft ? 'Vorarbeiten' : 'Nochmal üben';
+        box.append(
+          button('btn primary wide test-train', label, () => startTraining({ test, ahead: !plan.today.tasks })),
+          button('btn wide test-exam ' + (plan.phase === 'buffer' ? 'good' : 'soft'), '📝 Generalprobe (20 Wörter schreiben)', () => examForTest(test)));
+        const ul = el('ul', 'lesson-rows');
+        plan.lessons.forEach(l => {
+          const b = button('lesson-row', null, () => startTraining({ test, lesson: l.lesson }));
+          b.append(el('b', null, lessonName(l.lesson)), stack(l), el('span', 'hint', counts(l)));
+          const li = el('li');
+          li.appendChild(b);
+          ul.appendChild(li);
+        });
+        const days = el('details', 'fold');
+        days.append(el('summary', null, 'Tagesplan'), scheduleTable(test, plan));
+        const lessons = el('details', 'fold');
+        lessons.append(el('summary', null, 'Lektionen (antippen zum Üben)'), ul);
+        box.append(lessons, days);
+      }
+    }
+    const row = el('div', 'row');
+    row.append(button('btn soft test-edit', '✏️ Ändern', () => openTestForm(test)),
+      button('btn soft test-del', '🗑 Löschen', () => {
+        if (!confirm('„' + test.title + '“ löschen? Die Wörter bleiben.')) return;
+        state.tests = state.tests.filter(t => t !== test);
+        save(); renderLearn();
+      }));
+    box.appendChild(row);
+    return box;
+  }
+
+  function renderTests() {
+    const now = Date.now();
+    const today = C.dayKey(now);
+    const upcoming = state.tests.filter(t => P.isDay(t.date) && t.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+    const past = state.tests.filter(t => !upcoming.includes(t)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    const list = $('testList');
+    list.innerHTML = '';
+    upcoming.forEach(t => list.appendChild(testCard(t, now)));
+    if (!upcoming.length) list.appendChild(el('p', 'hint', 'Keine Arbeit eingetragen. Mit Datum und Lektionen macht die App einen Tagesplan.'));
+    $('pastBox').classList.toggle('hidden', !past.length);
+    const old = $('pastList');
+    old.innerHTML = '';
+    past.forEach(t => old.appendChild(testCard(t, now)));
+  }
+
+  function openTestForm(test) {
+    editing = test ? test.id : '';
+    formLessons = test ? (test.lessons || []).slice() : [];
+    $('testFormTitle').textContent = test ? 'Arbeit ändern' : 'Neue Klassenarbeit';
+    $('testTitle').value = test ? test.title : 'Englischarbeit';
+    $('testDate').min = C.dayKey(Date.now());
+    $('testDate').value = test ? test.date : '';
+    $('testMsg').classList.add('hidden');
+    $('testForm').classList.remove('hidden');
+    $('btnTestNew').classList.add('hidden');
+    renderTestChips();
+    $('testForm').scrollIntoView({ block: 'nearest' });
+  }
+  function closeTestForm() {
+    editing = null;
+    $('testForm').classList.add('hidden');
+    $('btnTestNew').classList.remove('hidden');
+  }
+  function renderTestChips() {
+    const lessons = C.lessonsOf(state.cards);
+    if (state.cards.some(c => !c.lesson)) lessons.push('');
+    formLessons.forEach(l => { if (!lessons.includes(l)) lessons.push(l); });   // leere Lektion abwählbar lassen
+    const box = $('testChips');
+    box.innerHTML = '';
+    lessons.forEach(l => {
+      const on = formLessons.includes(l);
+      const b = button('chip' + (on ? ' on' : ''), lessonName(l), () => {
+        formLessons = on ? formLessons.filter(x => x !== l) : formLessons.concat([l]);
+        renderTestChips();
+      });
+      b.setAttribute('aria-pressed', String(on));
+      box.appendChild(b);
+    });
+  }
+  function saveTest() {
+    const title = C.normalize($('testTitle').value).slice(0, 40) || 'Klassenarbeit';
+    const date = $('testDate').value;
+    if (!P.isDay(date)) return flash('testMsg', 'Bitte ein Datum wählen.', true);
+    if (date < C.dayKey(Date.now())) return flash('testMsg', 'Das Datum liegt in der Vergangenheit.', true);
+    if (!formLessons.length) return flash('testMsg', 'Bitte mindestens eine Lektion wählen.', true);
+    const data = { title, date, lessons: formLessons.slice() };
+    const old = state.tests.find(t => t.id === editing);
+    const test = old || { id: 't' + Date.now().toString(36) + state.tests.length };
+    const moved = !old || old.date !== date || old.lessons.join('\n') !== data.lessons.join('\n');
+    if (old && old.date !== date) delete test.note;   // Datum ist jetzt selbst eingetragen
+    Object.assign(test, data);
+    if (moved) { delete test.from; baseline(test); }
+    if (!old) state.tests.push(test);
+    save();
+    renderLearn();
+  }
+
+  /** Generalprobe: 20 Wörter der Arbeit schreiben. */
+  function examForTest(test) {
+    const cards = P.testCards(state.cards, test);
+    if (!cards.length) return;
+    open('viewExam');
+    const questions = C.buildExam(cards, { count: Math.min(20, cards.length), types: ['write'], direction: 'de-en' });
+    // Für die Bewertung: jede erlaubte Schreibweise zählt.
+    const byQuestion = questions.map(q => cards.find(c => c.de === q.prompt && c.en === q.solution));
+    exam = { questions, responses: questions.map(() => null), graded: false, cards: byQuestion };
+    renderExam();
+    showExam('Generalprobe: ' + test.title);
+  }
+
+  // ---------- Start: Wochenziel, nächste Arbeit, Vorschlag ----------
+  let party = '';   // Montag der Woche, die gerade gefeiert wird
+
+  function renderGoalLine(now) {
+    if (P.markReached(state.goal, state.game.days, now)) {
+      party = P.goalStatus(state.goal, state.game.days, now).monday;
+      save();
+    }
+    const s = P.goalStatus(state.goal, state.game.days, now);
+    const line = $('goalLine');
+    line.classList.toggle('hidden', !s.need);
+    line.classList.toggle('reached', s.reached);
+    line.textContent = !s.need ? '' : (s.reached ? '🏆 Wochenziel geschafft: ' : '🎯 Wochenziel: ') +
+      s.done + ' von ' + plural(s.need, 'Tag', 'Tagen') + (state.goal.reward ? ' · ' + state.goal.reward : '');
+    const show = !!s.need && party === s.monday;
+    const box = $('goalParty');
+    box.classList.toggle('hidden', !show);
+    box.textContent = show ? '🎉 ' + state.game.name + ' feiert: Wochenziel geschafft!' +
+      (state.goal.reward ? ' Belohnung: ' + state.goal.reward : '') : '';
+    if (show) {
+      $('startBubble').textContent = 'Juhu! Du hast dein Wochenziel geschafft!';
+      $('startMascot').innerHTML = G.renderMascot(state.game, { mood: 'happy', size: 180 });
+    }
+  }
+
+  /** Start bei laufendem Lernplan: ein großer Knopf, darunter Stand und Fortschritt. */
+  function renderPlanStart(active) {
+    const { test, plan } = active;
+    const today = plan.today;
+    const btn = $('btnToday');
+    const finished = plan.phase !== 'test' && !today.tasks;
+    btn.disabled = false;
+    $('todayDone').classList.toggle('hidden', !finished);
+    $('todayDone').textContent = '🎉 Tagespensum geschafft!';
+    $('btnExtra').classList.add('hidden');
+    if (plan.phase === 'test') {
+      $('todayTitle').textContent = 'Kurz warm machen';
+      $('todaySub').textContent = 'Heute ist die Arbeit. Viel Erfolg!';
+    } else if (!finished) {
+      const round = Math.floor(today.done / P.ROUND) + 1;
+      const rounds = Math.ceil((today.done + today.tasks) / P.ROUND);
+      const minutes = Math.ceil(Math.min(P.ROUND, today.tasks) * P.SECONDS / 60);
+      $('todayTitle').textContent = 'Heute für die Arbeit';
+      $('todaySub').textContent = 'Runde ' + Math.min(round, rounds) + ' von ' + rounds + ' · ca. ' + plural(minutes, 'Minute', 'Minuten');
+    } else {
+      $('todayTitle').textContent = plan.newLeft ? 'Vorarbeiten' : 'Nochmal üben';
+      $('todaySub').textContent = plan.newLeft ? 'Schon die nächsten neuen Wörter holen' : 'Freiwillig, schadet nie';
+      $('btnExtra').textContent = '🎮 Spielen';
+      $('btnExtra').classList.remove('hidden');
+      $('btnExtra').onclick = () => $('gameGrid').scrollIntoView({ block: 'start' });
+    }
+    btn.onclick = () => startTraining({ test, ahead: finished });
+
+    // Andere fällige Wörter erst, wenn die Arbeit für heute erledigt ist.
+    const own = new Set(P.testCards(state.cards, test).map(c => c.id));
+    const others = pool().filter(c => !own.has(c.id));
+    const rest = todayPlan(others);
+    const restCount = rest.due.length + rest.fresh.length;
+    const other = $('btnOther');
+    other.classList.toggle('hidden', !(finished && restCount));
+    other.textContent = 'Andere fällige Wörter üben (' + restCount + ')';
+    other.onclick = () => startTraining({ cards: others });
+
+    const box = $('planBox');
+    box.classList.remove('hidden');
+    box.innerHTML = '';
+    const head = button('plan-head', '📅 ' + test.title + ' · ' + daysText(plan.daysLeft), goLearn);
+    box.appendChild(head);
+    const all = today.done + today.tasks;
+    if (plan.phase !== 'test') {
+      const bar = el('span', 'bar');
+      const fill = el('span');
+      fill.style.width = (all ? Math.round(100 * today.done / all) : 100) + '%';
+      bar.appendChild(fill);
+      const until = P.phases(test, C.dayKey(Date.now())).learnUntil;
+      const phase = plan.phase === 'learn' ? 'Lernen bis ' + shortDay(until)
+        : plan.phase === 'firm' ? 'Festigen: schwache Wörter nochmal' : 'Puffer: nur noch der Rest und die Generalprobe';
+      box.append(bar, el('p', 'plan-count', 'Heute: ' + today.done + ' von ' + all + ' Aufgaben'), el('p', 'hint', phase));
+    }
+    box.appendChild(el('p', 'state ' + plan.state, statusText(plan)));
+    const open = plan.openLessons[0];
+    if (plan.state === 'behind' && today.tasks && open && open.n) {
+      box.appendChild(button('btn soft wide plan-open', shortLesson(open.lesson) + ' üben',
+        () => startTraining({ test, lesson: open.lesson })));
+    }
+    if (plan.phase === 'buffer') {
+      box.appendChild(button('btn good wide plan-exam', '📝 Generalprobe', () => examForTest(test)));
+    }
+  }
+
+  function renderNextTest(now, active) {
+    const test = active ? null : P.nextTest(state.tests, now);
+    const box = $('nextTest');
+    box.classList.toggle('hidden', !test);
+    box.innerHTML = '';
+    if (!test) return;
+    box.append(el('b', null, '📅 ' + test.title), el('span', 'hint', 'Noch keine Wörter dazu'));
+  }
+
+  /** Eltern: derselbe Stand in zwei Sätzen und der Tagesplan. */
+  function renderParentPlan() {
+    const active = activePlan(Date.now());
+    const box = $('parentPlan');
+    box.classList.toggle('hidden', !active);
+    const body = $('parentPlanBody');
+    body.innerHTML = '';
+    if (!active) return;
+    const { test, plan } = active;
+    body.appendChild(el('p', null, test.title + ' am ' + fmtTestDay(test.date) + ': ' + plan.ready + ' von ' + plan.total +
+      ' Wörtern sind bereit, ' + plan.shaky + ' wackelig, ' + plan.newLeft + ' neu.'));
+    const today = plan.today.tasks ? 'heute sind noch ' + plural(plan.today.tasks, 'Aufgabe', 'Aufgaben') +
+      ' offen (ca. ' + plural(plan.today.minutes, 'Minute', 'Minuten') + ').' : 'für heute ist alles erledigt.';
+    const text = plan.phase === 'test' ? 'Heute ist die Arbeit.'
+      : plan.state === 'behind' ? 'Zum Plan fehlen ' + plural(-plan.diff, 'Wort', 'Wörter') + ' (am meisten ' + openWhere(plan) + '); ' + today
+      : plan.state === 'ahead' ? 'Der Lernplan ist voraus; ' + today
+      : plan.state === 'done' ? 'Alle Wörter sind bereit; ' + today
+      : 'Der Lernplan ist auf Kurs; ' + today;
+    body.appendChild(el('p', null, text));
+    if (plan.schedule.length) body.appendChild(scheduleTable(test, plan));
+  }
+
+  function renderSuggestion() {
+    const btn = $('btnSuggest');
+    const api = practiceApi();
+    let topic = null;
+    if (api) {
+      try {
+        const id = api.suggest(state);
+        topic = topicStatus().find(t => t.id === id) || null;
+      } catch (e) { console.error(e); }
+    }
+    btn.classList.toggle('hidden', !topic);
+    btn.onclick = null;
+    if (!topic) return;
+    btn.textContent = topic.icon + ' Passt dazu: ' + topic.title;
+    btn.onclick = () => startPractice(topic.id, 'viewStart');
+  }
+
+  // ---------- Eltern: Können, Wochenziel ----------
+  function renderSkills() {
+    const topics = topicStatus();
+    const list = stories();
+    $('skillBox').classList.toggle('hidden', !topics.length && !list.length);
+    const ul = $('skillList');
+    ul.innerHTML = '';
+    topics.forEach(t => {
+      const li = el('li');
+      li.append(el('span', null, canText(t)), el('span', 'mark ' + t.level, levelLabel(t)));
+      ul.appendChild(li);
+    });
+    const read = list.filter(s => storyState(s.id) && storyState(s.id).read);
+    $('storySummary').textContent = list.length ? 'Geschichten gelesen: ' + read.length + ' von ' + list.length +
+      (read.length ? ' (' + read.map(s => s.title).join(', ') + ')' : '') : '';
+  }
+
+  function renderGoalSettings() {
+    const now = Date.now();
+    $('goalDays').value = String(P.goalStatus(state.goal, [], now).need);
+    $('goalReward').value = state.goal.reward || '';
+    const monday = P.mondayOf(C.dayKey(now));
+    const ul = $('goalWeeks');
+    ul.innerHTML = '';
+    [0, 7, 14, 21].map(n => L.addDays(monday, -n)).forEach(key => {
+      const week = state.goal.weeks[key];
+      if (!week || !week.reached) return;
+      const li = el('li');
+      const label = el('label', 'check');
+      const box = el('input');
+      box.type = 'checkbox';
+      box.checked = !!week.redeemed;
+      box.addEventListener('change', () => { week.redeemed = box.checked; save(); });
+      label.append(box, el('span', null, 'Woche ab ' + C.fmtDay(key) + (week.reward ? ': ' + week.reward : '') + ' – Belohnung eingelöst'));
+      li.appendChild(label);
+      ul.appendChild(li);
+    });
+    $('goalWeeksBox').classList.toggle('hidden', !ul.children.length);
+  }
+
+  function saveGoal() {
+    state.goal.days = Number($('goalDays').value) || 0;
+    state.goal.reward = C.normalize($('goalReward').value).slice(0, 40);
+    save();
+    renderGoalSettings();
+    flash('goalMsg', state.goal.days ? '✓ Wochenziel gespeichert.' : '✓ Wochenziel ist ausgeschaltet.');
+  }
+
+  // ---------- Eltern: Sichern und Zurückholen ----------
+  let restoring = null;   // geprüfte Sicherung, wartet auf Bestätigung
+
+  const hasProgress = () => state.history.length > 0 || state.game.days.length > 0;
+  const stored = key => { try { return localStorage.getItem(key); } catch (e) { return null; } };
+
+  function renderBackup() {
+    const today = C.dayKey(Date.now());
+    const last = P.isDay(state.lastBackup) ? state.lastBackup : '';
+    $('backupLast').textContent = last ? 'Letzte Sicherung: ' + C.fmtDay(last) : 'Noch keine Sicherung.';
+    const old = hasProgress() && (!last || P.daysBetween(last, today) > 14);
+    $('backupHint').classList.toggle('hidden', !old);
+    $('btnShare').classList.toggle('hidden', !shareFile('{}'));
+    $('btnUndo').classList.toggle('hidden', stored(UNDO_KEY) === null);
+    closeRestore();
+  }
+
+  const backupName = () => 'vokabeltrainer-sicherung-' + C.dayKey(Date.now()) + '.json';
+
+  /** Datei, die sich auf diesem Gerät teilen lässt, sonst null. */
+  function shareFile(text) {
+    if (!navigator.share || !navigator.canShare || typeof File !== 'function') return null;
+    // Manche Handys teilen keine .json-Datei: dann als Textdatei.
+    const kinds = [[backupName(), 'application/json'], [backupName() + '.txt', 'text/plain']];
+    for (const [name, type] of kinds) {
+      try {
+        const file = new File([text], name, { type });
+        if (navigator.canShare({ files: [file] })) return file;
+      } catch (e) { /* nächste Art */ }
+    }
+    return null;
+  }
+
+  /** Text der Sicherung; das Datum der Sicherung steckt schon darin. */
+  function backupText() {
+    return B.pack(Object.assign({}, state, { lastBackup: C.dayKey(Date.now()) }), Date.now());
+  }
+  function backedUp(message) {
+    state.lastBackup = C.dayKey(Date.now());
+    save();
+    renderBackup();
+    flash('backupMsg', message);
+  }
+
+  function downloadBackup() {
+    const url = URL.createObjectURL(new Blob([backupText()], { type: 'application/json' }));
+    const a = el('a');
+    a.href = url;
+    a.download = backupName();
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    backedUp('✓ Gesichert. Die Datei liegt bei den Downloads.');
+  }
+
+  function shareBackup() {
+    const file = shareFile(backupText());
+    if (!file) return flash('backupMsg', 'Teilen geht hier nicht. Bitte „Sichern“ benutzen.', true);
+    navigator.share({ files: [file], title: 'Vokabeltrainer-Sicherung' })
+      .then(() => backedUp('✓ Geteilt.'))
+      .catch(e => {
+        if (!e || e.name !== 'AbortError') flash('backupMsg', 'Teilen hat nicht geklappt. Bitte „Sichern“ benutzen.', true);
+      });
+  }
+
+  function closeRestore() {
+    restoring = null;
+    $('restoreBox').classList.add('hidden');
+  }
+
+  function pickRestore() {
+    const file = $('restoreFile').files[0];
+    if (!file) return;
+    $('restoreFile').value = '';
+    closeRestore();
+    $('backupMsg').classList.add('hidden');
+    if (file.size > B.MAX_TEXT) return flash('backupMsg', 'Die Datei ist zu groß für eine Sicherung.', true);
+    const reader = new FileReader();
+    reader.onload = () => previewRestore(String(reader.result));
+    reader.onerror = () => flash('backupMsg', 'Die Datei ließ sich nicht lesen.', true);
+    reader.readAsText(file);
+  }
+
+  function previewRestore(text) {
+    const r = B.unpack(text);
+    if (!r.ok) return flash('backupMsg', r.error + ' Nichts geändert.', true);
+    restoring = r.state;
+    const rows = [['', 'Datei', 'Jetzt'],
+      ['Datum', r.info.createdAt ? C.fmtDay(C.dayKey(r.info.createdAt)) : 'unbekannt', C.fmtDay(C.dayKey(Date.now()))],
+      ['Wörter', r.info.cards, state.cards.length],
+      ['Trainingstage', r.info.days, state.game.days.length],
+      ['Sterne', r.info.stars, state.game.stars]];
+    const table = el('table');
+    rows.forEach((row, i) => {
+      const tr = el('tr');
+      row.forEach(v => tr.appendChild(el(i ? 'td' : 'th', null, String(v))));
+      table.appendChild(tr);
+    });
+    $('restoreInfo').replaceChildren(table);
+    $('restoreBox').classList.remove('hidden');
+    $('restoreBox').scrollIntoView({ block: 'nearest' });
+  }
+
+  /** Neu laden, damit alles wie bei jedem Start geprüft und ergänzt wird. */
+  function reloadWith(message) {
+    readOnly = true;   // der alte Stand im Speicher darf nichts mehr überschreiben
+    try { sessionStorage.setItem(KEY + '.meldung', message); } catch (e) { /* nur die Meldung fehlt */ }
+    location.reload();
+  }
+
+  function doRestore() {
+    if (!restoring) return;
+    const fail = () => flash('backupMsg', 'Der Speicher ist voll oder gesperrt. Nichts geändert, der alte Stand bleibt.', true);
+    if (readOnly) return fail();
+    const before = stored(UNDO_KEY);
+    try {
+      localStorage.setItem(UNDO_KEY, JSON.stringify(state));   // erst die Kopie, dann ersetzen
+      localStorage.setItem(KEY, JSON.stringify(restoring));
+    } catch (e) {
+      try {
+        if (before === null) localStorage.removeItem(UNDO_KEY);
+        else localStorage.setItem(UNDO_KEY, before);
+      } catch (e2) { /* der eigentliche Stand ist unberührt */ }
+      closeRestore();
+      return fail();
+    }
+    reloadWith('✓ Sicherung zurückgeholt. Mit „Rückgängig“ kommt der vorige Stand wieder.');
+  }
+
+  function undoRestore() {
+    const raw = stored(UNDO_KEY);
+    if (raw === null || !confirm('Den Stand von vor dem Zurückholen wiederherstellen? Was seitdem gelernt wurde, geht verloren.')) return;
+    try {
+      localStorage.setItem(KEY, raw);
+    } catch (e) {
+      return flash('backupMsg', 'Der Speicher ist voll oder gesperrt. Nichts geändert.', true);
+    }
+    try { localStorage.removeItem(UNDO_KEY); } catch (e) { /* bleibt liegen */ }
+    reloadWith('✓ Rückgängig gemacht.');
   }
 
   // ---------- Hüpfball und Üben ----------
@@ -630,9 +1353,12 @@
     $('resultRound').textContent = 'Diese Runde: ' + right + ' von ' + total + ' richtig.' +
       (badges.length ? ' Neues Abzeichen: ' + badges.map(b => b.icon + ' ' + b.name).join(', ') : '');
     const ev = C.evaluate(state.cards);
-    fillList('listKnown', ev.known);
-    fillList('listUnknown', ev.unknown);
-    fillList('listPractising', ev.practising);
+    // „Noch üben“: nur was noch offen ist. Längst wieder Gekonntes verschwindet.
+    const open = L.troubleCards(state.cards, state.history);
+    const rest = list => list.filter(c => !open.includes(c));
+    fillList('listKnown', rest(ev.known));
+    fillList('listUnknown', open);
+    fillList('listPractising', rest(ev.practising.concat(ev.unknown)));
     const practice = session.practice;
     $('btnAgain').onclick = () => startRound(practice);
     show('viewResult');
@@ -977,6 +1703,10 @@
       li.append(el('span', null, i === 0 ? 'neu' : 'Stufe ' + i), track, el('b', null, String(n)));
       bars.appendChild(li);
     });
+    renderParentPlan();
+    renderSkills();
+    renderGoalSettings();
+    renderBackup();
     renderReport();
     renderSettings();
   }
@@ -1002,11 +1732,16 @@
 
   function resetProgress() {
     if (!confirm('Lernfortschritt zurücksetzen? Lernstufen, Fälligkeiten, Richtig/Falsch-Zähler und der Verlauf werden gelöscht. ' +
-      'Die Vokabeln bleiben. ' + state.game.name + ', Sterne, Kleiderschrank und Abzeichen bleiben auch.')) return;
+      'Auch der Stand der Übungen und die gelesenen Geschichten werden gelöscht. ' +
+      'Die Vokabeln, Klassenarbeiten und das Wochenziel bleiben. ' + state.game.name + ', Sterne, Kleiderschrank und Abzeichen bleiben auch.')) return;
     state.cards.forEach(c => {
-      c.score = 0; c.right = 0; c.wrong = 0; c.box = 0; c.due = null; delete c.started; delete c.spoken;
+      c.score = 0; c.right = 0; c.wrong = 0; c.box = 0; c.due = null; delete c.started; delete c.spoken; delete c.graded; delete c.slip; delete c.hit;
     });
     state.history = [];
+    state.practice = {};
+    state.stories = {};
+    state.tests.forEach(t => { delete t.from; });
+    state.tests.forEach(baseline);
     save();
     renderParents();
     flash('setMsg', 'Lernfortschritt zurückgesetzt.');
@@ -1026,7 +1761,8 @@
   }
 
   function renderReport() {
-    const rep = C.report(state.history, { top: 10 });
+    const rep = C.report(state.history, { top: 10, cards: state.cards });
+    $('repSolved').textContent = C.solvedText(rep.solved);
     $('repSummary').textContent = rep.total
       ? rep.total + ' Antworten an ' + rep.days.length + ' Tag(en), davon ' + rep.percent + ' % richtig.'
       : 'Noch keine Antworten. Nach dem ersten Training erscheint hier die Auswertung.';
@@ -1040,7 +1776,7 @@
     const ul = $('repMistakes');
     ul.innerHTML = '';
     if (!rep.topMistakes.length) {
-      ul.innerHTML = '<li><span class="hint">Keine Fehler erfasst.</span></li>';
+      ul.innerHTML = '<li><span class="hint">Gerade keine offenen Fehlerwörter.</span></li>';
       return;
     }
     rep.topMistakes.forEach(m => {
@@ -1049,14 +1785,17 @@
       box.textContent = m.de + ' = ' + m.en;
       const hint = document.createElement('span');
       hint.className = 'hint';
-      hint.textContent = m.wrong + ' von ' + m.total + ' falsch';
+      hint.textContent = C.needText(m.need);
       li.appendChild(box); li.appendChild(hint);
       ul.appendChild(li);
     });
+    if (rep.openTotal > rep.topMistakes.length) {
+      ul.appendChild(el('li', 'hint', 'und ' + (rep.openTotal - rep.topMistakes.length) + ' weitere'));
+    }
   }
 
   function printReport() {
-    const rep = C.report(state.history, { top: 15 });
+    const rep = C.report(state.history, { top: 15, cards: state.cards });
     const html = C.renderReportHtml(rep, {
       title: 'Lernbericht Vokabeln',
       generated: 'Erstellt am ' + fmtLocalDate(new Date())
@@ -1094,8 +1833,8 @@
   }
 
   function presetExams() {
-    const B = window.VocabBundles, S = window.VocabSentences;
-    return (B && B.exams ? B.exams : []).concat(S && S.exams ? S.exams : []);
+    const Bu = window.VocabBundles, Se = window.VocabSentences;
+    return (Bu && Bu.exams ? Bu.exams : []).concat(Se && Se.exams ? Se.exams : []);
   }
   function presetPool(ex) {
     return state.cards.filter(c => ex.lessons.includes(c.lesson) && C.isEasyCard(c));
@@ -1173,7 +1912,7 @@
         li.appendChild(row);
       }
       if (exam.graded) {
-        const ok = C.gradeExam([q], [exam.responses[i]])[0];
+        const ok = examResults()[i];
         li.classList.add(ok ? 'ok' : 'bad');
         const sol = document.createElement('div');
         sol.className = 'hint';
@@ -1186,9 +1925,16 @@
     });
   }
 
+  function examResults() {
+    const res = C.gradeExam(exam.questions, exam.responses);
+    if (!exam.cards) return res;
+    // Gleiches Deutsch („sie“ = she und they): beide Antworten sind richtig.
+    return res.map((ok, i) => ok || ['right', 'other'].includes(L.checkTyped(exam.responses[i] || '', exam.cards[i], state.cards).status));
+  }
+
   function gradeExamNow() {
     if (!exam) return;
-    const res = C.gradeExam(exam.questions, exam.responses);
+    const res = examResults();
     const right = res.filter(Boolean).length;
     exam.graded = true;
     renderExam();
@@ -1202,13 +1948,10 @@
   // ---------- Verdrahtung ----------
   $('tabbar').querySelectorAll('button').forEach(b => { b.onclick = () => open(b.dataset.view); });
   $('startMascot').onclick = () => open('viewPet');
-  $('btnToday').onclick = () => startTraining({ extra: !!$('btnToday').dataset.extra });
-  $('btnExtra').onclick = () => startTraining({ extra: true });
-
   $('btnRename').onclick = rename;
   $('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') rename(); });
 
-  $('gameClose').onclick = () => { stopGame(); goHome(); };
+  $('gameClose').onclick = () => { stopGame(); open(gameBack); };
   $('quizClose').onclick = quitRound;
   $('btnHome').onclick = goHome;
 
@@ -1278,6 +2021,22 @@
   ['setSize', 'setSound', 'setMode', 'setDir', 'setTimer'].forEach(id => $(id).addEventListener('change', saveSettings));
   $('btnReset').onclick = resetProgress;
 
+  $('examBack').onclick = goLearn;
+  $('btnStudio').onclick = () => startGame(S.GAME);
+  $('btnExams').onclick = () => open('viewExam');
+  $('btnCheckUnit').onclick = () => startPractice('check');
+  $('btnTestNew').onclick = () => openTestForm(null);
+  $('btnTestSave').onclick = saveTest;
+  $('btnTestCancel').onclick = closeTestForm;
+  $('nextTest').onclick = goLearn;
+  $('btnGoal').onclick = saveGoal;
+  $('btnBackup').onclick = downloadBackup;
+  $('btnShare').onclick = shareBackup;
+  $('restoreFile').addEventListener('change', pickRestore);
+  $('btnRestoreOk').onclick = doRestore;
+  $('btnRestoreCancel').onclick = () => { closeRestore(); flash('backupMsg', 'Abgebrochen. Nichts geändert.'); };
+  $('btnUndo').onclick = undoRestore;
+
   $('btnExamCreate').onclick = createExam;
   $('btnExamGrade').onclick = gradeExamNow;
 
@@ -1303,10 +2062,10 @@
 
   // Vorgegebene Listen einmalig übernehmen (vorhandene Vokabeln bleiben mit Id, Score und Verlauf erhalten).
   function applyBundles() {
-    const B = window.VocabBundles;
+    const Bu = window.VocabBundles;
     if (!state.bundles || typeof state.bundles !== 'object') state.bundles = {};
-    if (!B) return;
-    B.list.forEach(item => {
+    if (!Bu) return;
+    Bu.list.forEach(item => {
       if (state.bundles[item.id]) return;
       const r = C.mergeBundle(state.cards, item.text);
       state.cards.push(...r.added);
@@ -1323,12 +2082,44 @@
       state.bundles[item.id] = { enriched: C.applyEnrich(state.cards, r.enrich, true), at: Date.now() };
     });
   }
+  // Mitgelieferte Klassenarbeiten einmalig eintragen (gelöscht bleibt gelöscht).
+  function applyPlans() {
+    const plans = window.VocabPlans;
+    if (!plans) return;
+    const today = C.dayKey(Date.now());
+    plans.list.forEach(p => {
+      if (state.bundles[p.id] || p.date < today) return;
+      state.bundles[p.id] = { at: Date.now() };
+      if (state.tests.some(t => t.date === p.date)) return;
+      const lessons = p.lessons === 'all' ? [...new Set(state.cards.map(c => c.lesson || ''))] : p.lessons.slice();
+      state.tests.push({ id: p.id, title: p.title, date: p.date, lessons, note: true });
+    });
+  }
   applyBundles();
   applyExtras();
   L.migrate(state.cards, Date.now());
   state.game = G.ensure(state.game);
+  const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  state.tests = Array.isArray(state.tests) ? state.tests.filter(t => isObj(t) && Array.isArray(t.lessons)) : [];
+  if (!isObj(state.goal)) state.goal = { days: 0, reward: '', weeks: {} };
+  if (!isObj(state.goal.weeks)) state.goal.weeks = {};
+  if (!isObj(state.practice)) state.practice = {};
+  if (!isObj(state.stories)) state.stories = {};
+
+  applyPlans();
+  state.tests.forEach(baseline);
 
   fillYearSelect($('ioYear'), true);
   save();
   goHome();
+  let message = null;
+  try {
+    message = sessionStorage.getItem(KEY + '.meldung');
+    sessionStorage.removeItem(KEY + '.meldung');
+  } catch (e) { /* ohne Meldung */ }
+  if (message) {
+    open('viewParents');
+    flash('backupMsg', message);
+    $('backupMsg').scrollIntoView({ block: 'center' });
+  }
 })();
