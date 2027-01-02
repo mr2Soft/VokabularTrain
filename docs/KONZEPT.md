@@ -203,8 +203,8 @@ Zehn Spiele, jedes übt etwas anderes. Der Hüpfball bleibt in app.js, die ander
 | id | Spiel | Was man tut | Übt |
 |---|---|---|---|
 | (app.js) | Hüpfball | Ball springt zur richtigen Antwort | Erkennen |
-| `pairs` | Paare finden | 6 Kartenpaare aufdecken, Deutsch und Englisch/Bild | Verbinden; zählt nie als Fehler, denn einen Platz zu vergessen heißt nicht, das Wort nicht zu kennen |
-| `match` | Karten zuordnen | Oben offene Karten, unten verdeckte in der anderen Sprache: umdrehen und zuordnen | Wissen, was es heißt; die erste Zuordnung je Wort zählt |
+| `pairs` | Paare finden | 10 Kartenpaare aufdecken, Deutsch (orange) und Englisch/Bild (blau), die Farbe steht auch auf der Rückseite | Verbinden; zählt nie als Fehler, denn einen Platz zu vergessen heißt nicht, das Wort nicht zu kennen |
+| `match` | Karten zuordnen | Oben 9 offene Karten, unten 6 verdeckte in der anderen Sprache: umdrehen und zuordnen | Wissen, was es heißt; die erste Zuordnung je Wort zählt |
 | `monster` | Fehler-Monster | Richtige Antwort wirft den Ball, das Monster verliert Kraft und wird gefangen | schwierige Wörter |
 | `balloons` | Ballon-Alarm | Ballons mit englischen Wörtern steigen auf, den richtigen platzen lassen | schnelles Erkennen |
 | `catch` | Wort-Fänger | Hüpfi mit dem Finger nach links/rechts ziehen und das richtige Wort fangen | Erkennen mit Bewegung |

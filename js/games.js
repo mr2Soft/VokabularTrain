@@ -80,14 +80,14 @@
 
   /**
    * Runden für "Karten zuordnen": [{ open: [Karte], hidden: [Karte], openLang: 'de'|'en' }].
-   * Bis zu 6 offene Karten, höchstens 4 verdeckte, möglichst 2 weniger als offene (mindestens 1 weniger).
+   * Bis zu 9 offene Karten, höchstens 6 verdeckte, möglichst 2 weniger als offene (mindestens 1 weniger).
    * Eine zweite Runde mit anderen verdeckten Wörtern, wenn noch genug übrig sind.
    */
   function matchRounds(cards, rng) {
-    const words = pickWords(cards, 12, rng);
-    const size = Math.min(6, words.length);
+    const words = pickWords(cards, 15, rng);
+    const size = Math.min(9, words.length);
     if (size < 2) return [];
-    const count = Math.max(1, Math.min(4, size - 2));
+    const count = Math.max(1, Math.min(6, size - 2));
     const unused = C.shuffle(words, rng);
     const rounds = [];
     while (rounds.length < 2 && unused.length >= (rounds.length ? Math.min(2, count) : 1)) {
@@ -500,16 +500,22 @@
 
   const cardText = (card, lang) => (lang === 'de' ? shortDe(card) : english(card));
 
+  /** Schriftgröße für die schmalen Karten: entscheidend ist das längste Wort, dann die ganze Länge. */
+  function cardSize(text) {
+    const longest = Math.max(...text.split(/[\s/-]+/).map(w => w.length));
+    return longest > 10 || text.length > 24 ? ' vg-xxs' : longest > 8 || text.length > 16 ? ' vg-xs' : longest > 6 ? ' vg-sm' : '';
+  }
+
   /** Spielkarte mit Rückseite und Wortseite; das Bild steht nur auf der englischen Seite. */
   function wordCard(card, lang, label) {
     const text = cardText(card, lang);
     const b = button('vg-card vg-' + lang, null, label);
     const inner = el('span', 'vg-card-inner');
     const back = el('span', 'vg-card-back', '?');
-    const front = el('span', 'vg-card-front' + sizeClass(text));
-    front.appendChild(el('span', 'vg-lang', lang === 'de' ? 'Deutsch' : 'Englisch'));
+    const front = el('span', 'vg-card-front' + cardSize(text));
+    front.appendChild(el('span', 'vg-lang', lang === 'de' ? 'DE' : 'EN'));
     if (lang === 'en' && card.emoji) front.appendChild(el('span', 'vg-emoji', card.emoji));
-    front.appendChild(el('span', 'vg-card-text', text));
+    front.appendChild(el('span', 'vg-card-text', text.replace(/\//g, '/\u200b')));   // nach dem / darf umbrochen werden
     inner.append(back, front);
     b.appendChild(inner);
     return b;
@@ -518,9 +524,12 @@
   /** Klassisches Memory: Einen Platz zu vergessen ist kein Vokabelfehler, darum wird nichts gewertet. */
   function startPairs(host, ctx) {
     const g = shell(host, ctx, 'pairs', 'Ziel: Finde alle Paare Deutsch und Englisch');
-    const cards = pickWords(ctx.cards, 6, g.rng);
+    const cards = pickWords(ctx.cards, 10, g.rng);
     const faces = C.shuffle(cards.flatMap(card => [{ card, lang: 'de' }, { card, lang: 'en' }]), g.rng);
     const grid = el('div', 'vg-grid');
+    const columns = faces.length > 12 ? 4 : 3;
+    grid.style.gridTemplateColumns = 'repeat(' + columns + ',minmax(0,1fr))';
+    grid.style.gridTemplateRows = 'repeat(' + Math.ceil(faces.length / columns) + ',minmax(0,1fr))';
     let open = [];
     let found = 0;
     let tries = 0;
@@ -601,6 +610,9 @@
       revealed = null;
       busy = false;
       left = hidden.length;
+      const rows = (node, n) => { node.style.gridTemplateRows = 'repeat(' + n + ',minmax(0,1fr))'; node.style.flexGrow = n; };
+      rows(top, Math.ceil(open.length / 3));
+      rows(bottom, Math.ceil(hidden.length / 3));
 
       for (const card of open) {
         const text = cardText(card, openLang);
