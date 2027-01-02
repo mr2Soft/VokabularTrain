@@ -39,11 +39,53 @@ Beim ersten Start sind schon diese Wörter drin (zum Ausprobieren, sie lassen si
 
 ## Die Bereiche
 
-Unten in der Leiste: **Start**, **Hüpfi**, **Klausur**, **Wörter**, **Eltern**.
+Unten in der Leiste: **Start**, **Üben**, **Hüpfi**, **Wörter**, **Eltern**.
+
+- **Start:** der Knopf „Heute trainieren“, die Woche mit Wochenziel, die nächste Klassenarbeit, ein Vorschlag
+  „Passt dazu: …“, Spiele, Reise und die Wortauswahl.
+- **Üben:** Klassenarbeit, Unit-Check, Übungen („Ich kann …“), Geschichten, Sprech-Studio und Probe-Klausuren.
+
+## Klassenarbeit mit Lernplan
+
+Die App bringt eine Arbeit schon mit: **Montag, 11. Januar 2027**, alle Wörter, die dann auf dem Handy sind. Das genaue
+Datum lässt sich ändern (**Üben**, auf der Karte der Arbeit). Eine gelöschte Arbeit kommt nicht wieder. Eigene Arbeiten:
+**Üben → + Klassenarbeit eintragen**.
+
+- **Phasen:** neue Wörter lernen bis 3 Tage vorher, dann 1 Tag Festigen und 1 Tag Puffer mit Generalprobe. Ist weniger
+  Zeit, fallen erst der Puffer, dann das Festigen weg.
+- Solange der Plan läuft, ist der große Knopf auf dem Start die Runde für die Arbeit (höchstens 15 Aufgaben je Runde).
+- **Schnell-Check:** Neue Wörter werden sofort abgefragt, mit **Weiß ich nicht**. Am nächsten Tag folgt die Kontrolle
+  (Buchstaben legen, schreiben, Lücke). **Bereit** heißt: an zwei verschiedenen Tagen gewusst.
+- Nach dem Tagespensum: **Vorarbeiten** oder spielen. Wer zurückliegt, sieht freundlich, was noch offen ist und in
+  welcher Lektion. Ein verpasster Tag verteilt sich auf die übrigen.
+- **Festigen:** schwache Wörter und die, die am längsten nicht mehr gewusst wurden, höchstens 90 am Tag. Was in den
+  letzten 2 Tagen richtig war, bleibt weg. **Puffer:** nur noch der Rest (höchstens 60) und die Generalprobe. Am letzten
+  Tag bleibt Verfehltes offen, bis es wieder sitzt.
+- Weniger als 5 Wörter Rückstand gelten als „im Plan“.
+- Die Karte unter **Üben** zeigt je Lektion neu, wackelig und bereit (antippen zum Üben), den Tagesplan und die
+  **Generalprobe** (20 Wörter schreiben). Eltern sehen Stand und Tagesplan unter **Eltern**.
+- Nach dem Datum wandert die Arbeit nach **Vorbei**.
+
+## Fehlerwörter verschwinden wieder
+
+Nach einem Fehler ist ein Wort **offen**, bis es an zwei verschiedenen Tagen danach richtig war
+(„noch an 2 Tagen richtig“, „noch an 1 Tag richtig“, dann geschafft). Ein neuer Fehler beginnt von vorn.
+Das gilt für die Liste unter **Eltern**, den Elternbericht, das **Fehler-Monster** und „Noch üben“ nach Hüpfball.
+Die Statistik pro Tag und Woche bleibt als Verlauf stehen.
+
+## Übungen und Geschichten
+
+Unter **Üben** stehen die Übungen zur Unit mit ihrem Stand, der **Unit-Check** und kurze **Geschichten** zum Lesen und Anhören.
+
+## Wochenziel
+
+Unter **Eltern → Wochenziel** 1 bis 7 Trainingstage und eine Belohnung eintragen (oder ausschalten). Der Start zeigt
+z. B. „3 von 4 Tagen“. Ist das Ziel geschafft, feiert Hüpfi einmal; die Eltern haken „Belohnung eingelöst“ ab.
+Nicht geschafft: kein Vorwurf, am Montag beginnt es neu.
 
 ## Heute trainieren
 
-Der große Knopf auf der Startseite startet die Tagesrunde (etwa 12 Aufgaben, höchstens 4 neue Wörter am Tag).
+Ohne Klassenarbeit startet der große Knopf auf der Startseite die Tagesrunde (etwa 12 Aufgaben, höchstens 4 neue Wörter am Tag).
 
 - Neue Wörter werden erst gezeigt (Bild, Beispielsatz) und kurz danach abgefragt.
 - Die Aufgaben werden mit der Lernstufe schwerer: auswählen, hören, Buchstaben legen, Lücke füllen, Satz bauen, schreiben.
@@ -60,14 +102,14 @@ Vorlesen nutzt die englische Stimme des Geräts. Gibt es keine, läuft alles ohn
 
 ## Sprechen mit Selbstkontrolle
 
-Unter **Spiele** liegt ganz oben **🎤 Sprech-Studio**: eine Runde mit bis zu 6 Wörtern und Sätzen.
+Unter **Üben** (und auf dem Start ganz oben bei den Spielen) liegt das **🎤 Sprech-Studio**: eine Runde mit bis zu 6 Wörtern und Sätzen.
 
 1. **Hören:** 🔊 spielt das Vorbild, 🐢 langsam.
 2. **Aufnehmen:** großen Knopf antippen, sprechen, nochmal antippen (nach 8 Sekunden stoppt er selbst).
 3. **Vergleichen:** Die App spielt erst das Vorbild, dann die eigene Stimme. Beides lässt sich wiederholen.
 4. **Einschätzen:** „Klingt gut“, „Fast“ oder „Übe ich nochmal“ (dann kommt es am Ende nochmal).
 
-Für jedes geübte Wort gibt es einen Stern (zählt zu den 20 Sternen am Tag aus dem freien Spiel), egal wie die
+Für jedes geübte Wort gibt es einen Stern (zählt zu den 40 Sternen am Tag aus dem freien Spiel), egal wie die
 Einschätzung ausfällt. Lernstufen und Richtig/Falsch-Zähler ändern sich nicht. Beim Vorstellen neuer Wörter im
 Training gibt es dafür den freiwilligen Knopf **🎤 Nachsprechen**.
 
@@ -79,7 +121,9 @@ Beim ersten Mal fragt das Handy nach dem Mikrofon: **Zulassen** antippen. Aufneh
 
 - **Hüpfball:** 10 Fragen, 3 Leben, Hüpfi springt zur Antwort.
 - **Üben:** wie Hüpfball, aber ohne Leben; falsche Wörter kommen öfter.
-- **Paare finden, Fehler-Monster, Ballon-Alarm, Wort-Fänger, Buchstabensuppe, Hüpfi retten, Satz-Zug, Hör-Detektiv.**
+- **Paare finden** ist das klassische Memory. Es gibt Sterne, zählt aber nie als Vokabelfehler.
+- **Karten zuordnen:** oben offene Karten, unten verdeckte in der anderen Sprache. Umdrehen und zuordnen, das zählt für den Lernstand.
+- **Fehler-Monster, Ballon-Alarm, Wort-Fänger, Buchstabensuppe, Hüpfi retten, Satz-Zug, Hör-Detektiv.**
   Passt ein Spiel gerade nicht (zu wenige Wörter, keine Stimme), ist es ausgegraut und nennt den Grund.
 
 Freies Spielen ändert keine Lernstufen. Ein Fehler macht das Wort heute fällig.
@@ -89,7 +133,7 @@ die Richtung und die Zeit pro Frage wählen.
 
 ## Hüpfi
 
-Sterne gibt es fürs Lernen (Training 2 je richtiger Antwort, 10 für die erste Tagesrunde, freies Spiel höchstens 20 am Tag).
+Sterne gibt es fürs Lernen (Training 2 je richtiger Antwort, 10 für die erste Tagesrunde, freies Spiel höchstens 40 am Tag).
 Mit allen verdienten Sternen entwickelt sich Hüpfi in sechs Stufen. Unter **Hüpfi** kann man den Namen ändern,
 Farben, Hüte, Extras und Welten kaufen und die Abzeichen ansehen. Nichts geht verloren, wenn man einen Tag aussetzt.
 
@@ -132,20 +176,36 @@ Jede `id` wird auf einem Gerät genau einmal übernommen. Gelöschte Wörter kom
 
 ## Für Eltern
 
-Unter **Eltern**: heute fällige Wörter, Trainingstage, wie oft laut gesprochen wurde, Wörter je Lernstufe, Antworten pro Tag und Woche, häufigste
+Unter **Eltern**: heute fällige Wörter, Trainingstage, wie oft laut gesprochen wurde, Wörter je Lernstufe, Antworten pro Tag und Woche, die noch offenen
 Fehlerwörter und ein druckbarer Bericht. In den Einstellungen: Länge der Runde, Ton und **Lernfortschritt zurücksetzen**
-(löscht Lernstufen, Zähler, Verlauf und die Sprech-Einschätzungen; Wörter, Hüpfi, Sterne, Kleiderschrank und Abzeichen bleiben).
+(löscht Lernstufen, Zähler, Verlauf, Sprech-Einschätzungen sowie den Stand der Übungen und Geschichten;
+Wörter, Klassenarbeiten, Wochenziel, Hüpfi, Sterne, Kleiderschrank und Abzeichen bleiben).
+Dort stehen auch die Übungen als „Ich kann …“ und die gelesenen Geschichten.
 
 Alles liegt nur im Browser dieses Geräts (`localStorage`). Wer die Browserdaten löscht, verliert den Lernstand;
-die Wörter kann man vorher exportieren. Sind die gespeicherten Daten unlesbar, hebt die App eine Kopie auf und startet neu.
+deshalb ab und zu sichern. Sind die gespeicherten Daten unlesbar, hebt die App eine Kopie auf und startet neu.
+
+## Lernstand sichern und zurückholen
+
+Unter **Eltern → Sicherung**:
+
+- **Sichern** lädt `vokabeltrainer-sicherung-JJJJ-MM-TT.json` herunter (Wörter, Lernstand, Figur, Arbeiten, Wochenziel).
+  **Teilen** erscheint, wenn das Handy Dateien teilen kann (manche nur als `.json.txt`; auch die lässt sich zurückholen).
+- **Zurückholen** zeigt erst, was in der Datei steckt (Datum, Wörter, Trainingstage, Sterne), neben dem jetzigen Stand.
+  Nach der Bestätigung hebt die App den alten Stand auf; **Rückgängig** holt ihn wieder.
+- **Spielstand kopieren** legt alles als Text in die Zwischenablage, zum Beispiel für WhatsApp. **Spielstand einfügen** liest so eine
+  Nachricht auf einem anderen Gerät ein: erst der Vergleich, dann die Bestätigung, auch hier mit **Rückgängig**.
+  Der Text enthält den ganzen Lernstand, also nur an Personen schicken, die ihn sehen dürfen.
+- Ist die letzte Sicherung älter als 14 Tage, erinnert die App freundlich.
 
 ## Probe-Klausur
 
-Unter **Klausur** gibt es vorgegebene Klausuren und eigene aus der Auswahl: Eintippen, Auswahl 1, 2, 3 und „Stimmt das?“.
+Unter **Üben → Probe-Klausuren** gibt es vorgegebene Klausuren und eigene aus der Auswahl: Eintippen, Auswahl 1, 2, 3 und „Stimmt das?“.
 
 ## Technik (kurz)
 
-- Reine Web-App ohne Build: `index.html`, `css/`, `js/`. Logik ohne Oberfläche in `core.js`, `learn.js`, `game.js`;
-  Oberfläche in `app.js`, `train.js`, `games.js`; Sprechen in `speak.js`.
+- Reine Web-App ohne Build: `index.html`, `css/`, `js/`. Logik ohne Oberfläche in `core.js`, `learn.js`, `game.js`,
+  `planner.js`, `backup.js`; mitgelieferte Arbeiten in `plans.js`; Oberfläche in `app.js`, `train.js`, `games.js`; Sprechen in `speak.js`; Zeichnungen,
+  Übungen und Geschichten in `scene.js`, `practice.js`, `stories.js`.
 - Offline nach dem ersten Laden (`sw.js`, `manifest.json`).
 - Tests für die Logik: `npm test`.

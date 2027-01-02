@@ -1,5 +1,5 @@
 /*
- * Die acht Zusatzspiele (Paare, Fehler-Monster, Ballons, Wort-Fänger, Buchstabensuppe, Hüpfi retten,
+ * Die neun Zusatzspiele (Paare, Karten zuordnen, Fehler-Monster, Ballons, Wort-Fänger, Buchstabensuppe, Hüpfi retten,
  * Satz-Zug, Hör-Detektiv). Oben die reine Logik (testbar mit Node), darunter die Oberfläche.
  * Im Browser nach core.js und learn.js laden, Aussehen in css/games.css.
  */
@@ -76,6 +76,30 @@
     const mixed = C.shuffle(cards, rng);
     const short = c => english(c).length <= 18 && shortDe(c).length <= 32;
     return distinctCards(mixed.filter(short).concat(mixed.filter(c => !short(c))), n);
+  }
+
+  /**
+   * Runden für "Karten zuordnen": [{ open: [Karte], hidden: [Karte], openLang: 'de'|'en' }].
+   * Bis zu 6 offene Karten, höchstens 4 verdeckte, möglichst 2 weniger als offene (mindestens 1 weniger).
+   * Eine zweite Runde mit anderen verdeckten Wörtern, wenn noch genug übrig sind.
+   */
+  function matchRounds(cards, rng) {
+    const words = pickWords(cards, 12, rng);
+    const size = Math.min(6, words.length);
+    if (size < 2) return [];
+    const count = Math.max(1, Math.min(4, size - 2));
+    const unused = C.shuffle(words, rng);
+    const rounds = [];
+    while (rounds.length < 2 && unused.length >= (rounds.length ? Math.min(2, count) : 1)) {
+      const hidden = unused.splice(0, count);
+      const others = C.shuffle(words.filter(w => !hidden.includes(w)), rng).slice(0, size - hidden.length);
+      rounds.push({
+        open: C.shuffle(hidden.concat(others), rng),
+        hidden: C.shuffle(hidden, rng),
+        openLang: (rng || Math.random)() < 0.5 ? 'de' : 'en'
+      });
+    }
+    return rounds;
   }
 
   /** Warteschlange: ein falsch beantwortetes Wort kommt genau einmal später wieder. */
@@ -412,7 +436,7 @@
         const hero = el('div', 'vg-hero');
         g.mascot(hero, 'happy', 140);
         end.append(hero, el('div', 'vg-end-title', headline || 'Geschafft!'),
-          el('div', 'vg-end-text', result.right + ' von ' + result.total + ' gleich richtig'));
+          el('div', 'vg-end-text', result.text || result.right + ' von ' + result.total + ' gleich richtig'));
         if (!ctx.reducedMotion) {
           for (let i = 0; i < 36; i++) {
             const c = el('span', 'vg-confetti');
@@ -474,36 +498,39 @@
   // Paare finden
   // =====================================================================
 
+  const cardText = (card, lang) => (lang === 'de' ? shortDe(card) : english(card));
+
+  /** Spielkarte mit Rückseite und Wortseite; das Bild steht nur auf der englischen Seite. */
+  function wordCard(card, lang, label) {
+    const text = cardText(card, lang);
+    const b = button('vg-card vg-' + lang, null, label);
+    const inner = el('span', 'vg-card-inner');
+    const back = el('span', 'vg-card-back', '?');
+    const front = el('span', 'vg-card-front' + sizeClass(text));
+    front.appendChild(el('span', 'vg-lang', lang === 'de' ? 'Deutsch' : 'Englisch'));
+    if (lang === 'en' && card.emoji) front.appendChild(el('span', 'vg-emoji', card.emoji));
+    front.appendChild(el('span', 'vg-card-text', text));
+    inner.append(back, front);
+    b.appendChild(inner);
+    return b;
+  }
+
+  /** Klassisches Memory: Einen Platz zu vergessen ist kein Vokabelfehler, darum wird nichts gewertet. */
   function startPairs(host, ctx) {
     const g = shell(host, ctx, 'pairs', 'Ziel: Finde alle Paare Deutsch und Englisch');
     const cards = pickWords(ctx.cards, 6, g.rng);
     const faces = C.shuffle(cards.flatMap(card => [{ card, lang: 'de' }, { card, lang: 'en' }]), g.rng);
     const grid = el('div', 'vg-grid');
-    const seen = new Set();
-    const reported = new Set();
-    const missed = new Set();
     let open = [];
     let found = 0;
+    let tries = 0;
     let busy = false;
     g.stage.appendChild(grid);
     g.progress(0, cards.length);
 
-    const report = (card, ok) => {
-      if (!ok) missed.add(card);
-      if (!reported.has(card)) { reported.add(card); g.answer(card, ok); }
-    };
-
     faces.forEach((face, i) => {
-      const text = face.lang === 'de' ? shortDe(face.card) : english(face.card);
-      const b = button('vg-card vg-' + face.lang, null, 'Verdeckte Karte ' + (i + 1));
-      const inner = el('span', 'vg-card-inner');
-      const back = el('span', 'vg-card-back', '?');
-      const front = el('span', 'vg-card-front' + sizeClass(text));
-      front.appendChild(el('span', 'vg-lang', face.lang === 'de' ? 'Deutsch' : 'Englisch'));
-      if (face.lang === 'en' && face.card.emoji) front.appendChild(el('span', 'vg-emoji', face.card.emoji));
-      front.appendChild(el('span', 'vg-card-text', text));
-      inner.append(back, front);
-      b.appendChild(inner);
+      const text = cardText(face.card, face.lang);
+      const b = wordCard(face.card, face.lang, 'Verdeckte Karte ' + (i + 1));
       face.node = b;
       grid.appendChild(b);
 
@@ -514,30 +541,26 @@
         if (face.lang === 'en') g.speak(text);
         open.push(face);
         if (open.length < 2) { g.say('Und wo ist der Partner?', 'think'); return; }
+        tries++;
         const [a, z] = open;
         if (a.card === z.card) {
           found++;
           open = [];
+          if (ctx.star) ctx.star();
           for (const f of [a, z]) { f.node.classList.add('vg-done'); g.burstAt(f.node, 8); }
-          report(a.card, !missed.has(a.card));
           g.praise();
           g.progress(found, cards.length);
           if (found === cards.length) {
-            g.after(700, () => g.finish({ right: cards.length - missed.size, total: cards.length }, 'Alle Paare gefunden!'));
+            const moves = 'In ' + tries + (tries === 1 ? ' Zug' : ' Zügen') + ' geschafft';
+            g.after(700, () => g.finish({ text: moves }, 'Alle Paare gefunden!'));
           }
         } else {
           busy = true;
-          // Ein echter Fehler ist es nur, wenn der richtige Partner schon einmal zu sehen war.
-          const partner = faces.find(f => f.card === a.card && f !== a);
-          if (a.lang !== z.lang && seen.has(partner)) {
-            report(a.card, false);
-            g.comfort(solutionOf(a.card));
-          } else g.say('Noch kein Paar. Merk dir die Plätze!', 'think');
+          g.say('Noch kein Paar. Merk dir die Plätze!', 'think');
           a.node.classList.add('vg-no');
           z.node.classList.add('vg-no');
           g.after(1300, () => {
             for (const f of open) {
-              seen.add(f);
               f.node.classList.remove('vg-open', 'vg-no');
               f.node.setAttribute('aria-label', 'Verdeckte Karte ' + (faces.indexOf(f) + 1));
             }
@@ -547,6 +570,113 @@
         }
       });
     });
+    return g.stop;
+  }
+
+  // =====================================================================
+  // Karten zuordnen
+  // =====================================================================
+
+  function startMatch(host, ctx) {
+    const g = shell(host, ctx, 'match', 'Ziel: Dreh unten eine Karte um und ordne sie oben zu');
+    const rounds = matchRounds(ctx.cards, g.rng);
+    const total = rounds.reduce((n, r) => n + r.hidden.length, 0);
+    const top = el('div', 'vg-open-row');
+    const bottom = el('div', 'vg-hidden-row');
+    g.stage.append(top, bottom);
+    const answered = new Set();
+    let right = 0;
+    let solved = 0;
+    let revealed = null;
+    let busy = false;
+    let left = 0;
+    let round = 0;
+
+    function deal() {
+      const { open, hidden, openLang } = rounds[round];
+      const hiddenLang = openLang === 'de' ? 'en' : 'de';
+      const targets = new Map();
+      top.textContent = '';
+      bottom.textContent = '';
+      revealed = null;
+      busy = false;
+      left = hidden.length;
+
+      for (const card of open) {
+        const text = cardText(card, openLang);
+        const node = wordCard(card, openLang, text);
+        node.classList.add('vg-open');
+        top.appendChild(node);
+        targets.set(card, node);
+        g.on(node, 'click', () => choose(card, node, text));
+      }
+      hidden.forEach((card, i) => {
+        const closed = 'Verdeckte Karte ' + (i + 1);
+        const node = wordCard(card, hiddenLang, closed);
+        bottom.appendChild(node);
+        g.on(node, 'click', () => {
+          if (busy || node.classList.contains('vg-done')) return;
+          if (revealed) {
+            if (revealed.node !== node) g.say('Ordne erst die umgedrehte Karte oben zu.', 'think');
+            return;
+          }
+          const text = cardText(card, hiddenLang);
+          revealed = { card, node, closed };
+          node.classList.add('vg-open');
+          node.setAttribute('aria-label', text);
+          if (hiddenLang === 'en') g.speak(text);
+          g.say('Wohin gehört die Karte? Tippe oben.', 'think');
+        });
+      });
+
+      function choose(card, node, text) {
+        if (busy || node.classList.contains('vg-done')) return;
+        if (!revealed) { g.say('Dreh zuerst unten eine Karte um.', 'think'); return; }
+        const wanted = revealed;
+        const ok = card === wanted.card || text === cardText(wanted.card, openLang);
+        if (!answered.has(wanted.card)) {
+          answered.add(wanted.card);
+          g.answer(wanted.card, ok);
+          if (ok) right++;
+        }
+        busy = true;
+        if (ok) {
+          revealed = null;
+          solved++;
+          left--;
+          for (const n of [node, wanted.node]) {
+            n.classList.add('vg-done');
+            n.setAttribute('aria-disabled', 'true');
+            n.setAttribute('aria-label', n.querySelector('.vg-card-text').textContent + ', zugeordnet');
+            g.burstAt(n, 8);
+          }
+          g.praise();
+          g.progress(solved, total);
+          if (left) { g.after(600, () => { busy = false; }); return; }
+          round++;
+          g.after(1100, () => {
+            if (round < rounds.length) { deal(); g.say('Noch eine Runde!', 'happy', 'good'); }
+            else g.finish({ right, total }, 'Alles zugeordnet!');
+          });
+        } else {
+          const target = targets.get(wanted.card);
+          node.classList.add('vg-no');
+          target.classList.add('vg-hint');
+          g.comfort(solutionOf(wanted.card));
+          g.after(2100, () => {
+            node.classList.remove('vg-no');
+            target.classList.remove('vg-hint');
+            wanted.node.classList.remove('vg-open');
+            wanted.node.setAttribute('aria-label', wanted.closed);
+            revealed = null;
+            busy = false;
+          });
+        }
+      }
+    }
+
+    g.progress(0, total);
+    deal();
     return g.stop;
   }
 
@@ -1366,6 +1496,10 @@
       usable: (cards, ctx) => needWords(cards, ctx, 3, 3), start: startPairs
     },
     {
+      id: 'match', title: 'Karten zuordnen', icon: '🔎', text: 'Karte umdrehen und richtig zuordnen',
+      usable: (cards, ctx) => needWords(cards, ctx, 3, 3), start: startMatch
+    },
+    {
       id: 'monster', title: 'Fehler-Monster', icon: '👾', text: 'Fang das Monster mit schwierigen Wörtern',
       usable: (cards, ctx) => needWords(cards, ctx, 3, 3), start: startMonster
     },
@@ -1404,6 +1538,6 @@
 
   return {
     LIST, shortDe, conflict, distinctCards, optionCards, pickWords, makeQueue, letterWord, wordList,
-    buildSoup, countInGrid, lineCells, rescueState, trainCards, monsterWords
+    buildSoup, countInGrid, lineCells, rescueState, trainCards, monsterWords, matchRounds
   };
 });

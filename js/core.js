@@ -449,9 +449,12 @@
   const HISTORY_MAX = 10000; // ältere Einträge werden abgeschnitten (Speicherplatz auf dem Handy)
 
   /** Hält jede beantwortete Frage fest (Zeitpunkt, Vokabel, richtig/falsch) für die Auswertung. */
-  function recordAnswer(history, card, correct, now) {
+  /** src: woher die Antwort kommt ('train', 'hop', Spiel-id), nur zum Nachsehen. */
+  function recordAnswer(history, card, correct, now, src) {
     const list = Array.isArray(history) ? history : [];
-    list.push({ t: now == null ? Date.now() : now, id: card.id, de: card.de, en: card.en, ok: !!correct });
+    const entry = { t: now == null ? Date.now() : now, id: card.id, de: card.de, en: card.en, ok: !!correct };
+    if (src) entry.src = src;
+    list.push(entry);
     if (list.length > HISTORY_MAX) list.splice(0, list.length - HISTORY_MAX);
     return list;
   }
@@ -491,25 +494,69 @@
       .map(g => Object.assign(g, { percent: Math.round(100 * g.right / g.total) }));
   }
 
+  const SOLVE_DAYS = 2;   // an so vielen verschiedenen Tagen richtig, dann ist ein Fehler erledigt
+
+  /** Verlauf in Zeitfolge je Wort: Map id -> { id, de, en, need, wrong, lastWrong }. need 0 = erledigt. */
+  function mistakeMap(history, opts) {
+    const o = opts || {};
+    const byId = o.cards ? new Map(o.cards.map(c => [c.id, c])) : null;
+    const entries = (history || []).filter(e => e && Number.isFinite(e.t) && (o.now == null || e.t <= o.now))
+      .slice().sort((a, b) => a.t - b.t);
+    const map = new Map();
+    const answered = new Set();
+    for (const e of entries) {
+      answered.add(e.id);
+      if (byId && !byId.has(e.id)) continue;   // gelöschte Wörter zählen nicht
+      let m = map.get(e.id);
+      if (!e.ok) {
+        const now = byId ? byId.get(e.id) : e;
+        if (!m) map.set(e.id, m = { id: e.id, de: now.de, en: now.en, wrong: 0 });
+        m.wrong++;
+        m.need = SOLVE_DAYS;
+        m.lastWrong = e.t;
+        m.days = new Set();
+      } else if (m && m.need > 0 && !m.days.has(dayKey(e.t))) {
+        m.days.add(dayKey(e.t));
+        m.need--;
+      }
+    }
+    // Alte Lernstände ohne Verlauf: Fehler auf niedriger Stufe bleiben offen, bis einmal richtig geantwortet wurde.
+    for (const c of o.cards || []) {
+      if (answered.has(c.id) || !(c.wrong > 0)) continue;
+      if (typeof c.box === 'number' ? c.box > 2 : c.score >= 2) continue;
+      map.set(c.id, { id: c.id, de: c.de, en: c.en, wrong: c.wrong, need: 1, lastWrong: 0 });
+    }
+    return map;
+  }
+
   /**
-   * Auswertung aus dem Verlauf: pro Tag, pro Woche und Top-Fehlerwörter.
-   * opts: { from, to } (ms, optional), top (Anzahl Fehlerwörter, Standard 10).
+   * Noch offene Fehlerwörter: need = an wie vielen Tagen noch richtig. opts: { now, cards }
+   * cards (wahlweise): nur vorhandene Wörter, und alte Stände ohne Verlauf zählen mit.
+   */
+  function openMistakes(history, opts) {
+    return [...mistakeMap(history, opts).values()].filter(m => m.need > 0)
+      .sort((a, b) => b.need - a.need || b.lastWrong - a.lastWrong || b.wrong - a.wrong)
+      .map(({ id, de, en, need, wrong, lastWrong }) => ({ id, de, en, need, wrong, lastWrong }));
+  }
+
+  /** Wie viele frühere Fehlerwörter sitzen wieder? */
+  function solvedMistakes(history, opts) {
+    return [...mistakeMap(history, opts).values()].filter(m => m.need === 0).length;
+  }
+
+  const needText = need => 'noch an ' + need + (need === 1 ? ' Tag' : ' Tagen') + ' richtig';
+  const solvedText = n => (n ? '✓ ' + n + (n === 1 ? ' früheres Fehlerwort sitzt' : ' frühere Fehlerwörter sitzen') + ' jetzt wieder' : '');
+
+  /**
+   * Auswertung aus dem Verlauf: pro Tag, pro Woche und die noch offenen Fehlerwörter.
+   * opts: { from, to } (ms, optional), top (Anzahl Fehlerwörter, Standard 10), cards (vorhandene Wörter).
    */
   function report(history, opts) {
     const o = opts || {};
     const entries = (history || []).filter(e =>
       (o.from == null || e.t >= o.from) && (o.to == null || e.t < o.to));
-    const mistakes = new Map();
-    for (const e of entries) {
-      let m = mistakes.get(e.id);
-      if (!m) { m = { id: e.id, de: e.de, en: e.en, wrong: 0, total: 0 }; mistakes.set(e.id, m); }
-      m.total++;
-      if (!e.ok) m.wrong++;
-    }
-    const topMistakes = [...mistakes.values()]
-      .filter(m => m.wrong > 0)
-      .sort((a, b) => b.wrong - a.wrong || (b.wrong / b.total) - (a.wrong / a.total) || a.de.localeCompare(b.de, 'de'))
-      .slice(0, o.top || 10);
+    const open = openMistakes(history, { cards: o.cards });
+    const topMistakes = open.slice(0, o.top || 10);
     const right = entries.filter(e => e.ok).length;
     return {
       total: entries.length,
@@ -518,7 +565,9 @@
       percent: entries.length ? Math.round(100 * right / entries.length) : null,
       days: summarizeGroups(entries, dayKey),
       weeks: summarizeGroups(entries, weekKey),
-      topMistakes
+      topMistakes,
+      openTotal: open.length,
+      solved: solvedMistakes(history, { cards: o.cards })
     };
   }
 
@@ -543,8 +592,9 @@
     const title = escHtml(o.title || 'Lernbericht Vokabeln');
     const mistakes = rep.topMistakes.length
       ? '<ol>' + rep.topMistakes.map(m => '<li>' + escHtml(m.de) + ' = ' + escHtml(m.en) +
-          ' <span class="muted">(' + m.wrong + ' von ' + m.total + ' falsch)</span></li>').join('') + '</ol>'
-      : '<p>Keine Fehler erfasst.</p>';
+          ' <span class="muted">(' + needText(m.need) + ')</span></li>').join('') + '</ol>' +
+        (rep.openTotal > rep.topMistakes.length ? '<p class="muted">und ' + (rep.openTotal - rep.topMistakes.length) + ' weitere</p>' : '')
+      : '<p>Gerade keine offenen Fehlerwörter.</p>';
     return '<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">' +
       '<meta name="viewport" content="width=device-width, initial-scale=1">' +
       '<title>' + title + '</title><style>' +
@@ -553,6 +603,7 @@
       'th,td{border-bottom:1px solid #ddd;padding:6px 8px;text-align:right}' +
       'th:first-child,td:first-child{text-align:left}' +
       'h2{margin-top:28px;font-size:18px}.muted{color:#6b7280;font-size:14px}' +
+      '@media (max-width:420px){th,td{padding:6px 2px;font-size:14px}}' +
       '@media print{body{margin:0}h2{break-after:avoid}}' +
       '</style></head><body>' +
       '<h1>' + title + '</h1>' +
@@ -561,7 +612,8 @@
       (rep.total ? '' : ' (noch keine Übungen erfasst)') + '.</p>' +
       '<h2>Pro Tag</h2>' + reportTableHtml(rep.days, fmtDay) +
       '<h2>Pro Woche</h2>' + reportTableHtml(rep.weeks, k => 'Woche ab ' + fmtDay(k)) +
-      '<h2>Top-Fehlerwörter</h2>' + mistakes +
+      '<h2>Fehlerwörter, die noch offen sind</h2>' + mistakes +
+      (rep.solved ? '<p>' + solvedText(rep.solved) + '.</p>' : '') +
       '</body></html>';
   }
 
@@ -671,7 +723,7 @@
     normalize, makeCard, applyAnswer, weight, pickCard, pickDirection,
     questionFor, checkSpelling, pickOptions, parseLines, parseInfo, formatInfo, applyEnrich, formatLines, evaluate, shuffle,
     summarize, selectForExport, filterCards, lessonsOf, NONE, YEAR_MIN, YEAR_MAX,
-    mergeBundle, seededRng, isEasyCard, sentenceQuestions, recordAnswer, dayKey, weekKey, fmtDay, report, escHtml, reportTableHtml, renderReportHtml,
+    mergeBundle, seededRng, isEasyCard, sentenceQuestions, recordAnswer, openMistakes, solvedMistakes, needText, solvedText, dayKey, weekKey, fmtDay, report, escHtml, reportTableHtml, renderReportHtml,
     QTYPES, buildExam, gradeExam, examQuestionText, renderExamHtml
   };
 });

@@ -120,7 +120,19 @@
       mood(m) { face.innerHTML = G.renderMascot(env.state.game, { mood: m, size: 84 }); }
     };
     (RENDER[task.type] || RENDER.self)(ui);
+    if (task.probe) unknownButton(ui);
     window.scrollTo(0, 0);
+  }
+
+  /** Schnell-Check: ehrlich sein ist erlaubt. */
+  function unknownButton(ui) {
+    ui.say('Kennst du das schon? Raten muss nicht sein.');
+    ui.body.appendChild(button('btn soft wide unknown', 'Weiß ich nicht', () => {
+      ui.unknown = true;
+      const right = ui.body.querySelectorAll('.option')[ui.task.correctIndex];
+      if (right) right.classList.add('right');
+      resolve(ui, false);
+    }));
   }
 
   function next() {
@@ -139,10 +151,11 @@
     const now = Date.now();
 
     if (!run.seen.has(card.id)) run.seen.set(card.id, { card, box: card.box || 0, wrong: false });
+    const firstMeet = !correct && !!task.probe && !task.retry;   // neues Wort: kein Fehler, nicht in die Statistik
     if (task.retry) C.applyAnswer(card, correct);
     else if (task.practice) L.freePlayAnswer(card, correct, now);
-    else L.grade(card, !correct ? 'wrong' : ui.assisted ? 'assisted' : 'right', now);
-    state.history = C.recordAnswer(state.history, card, correct);
+    else L.grade(card, firstMeet ? 'new' : !correct ? 'wrong' : ui.assisted ? 'assisted' : 'right', now);
+    if (!firstMeet) state.history = C.recordAnswer(state.history, card, correct, now, 'train');
 
     if (correct) {
       const kind = task.practice ? 'free' : (task.retry || ui.assisted) ? 'retry' : 'training';
@@ -159,19 +172,27 @@
     env.save();
 
     ui.body.querySelectorAll('button:not(.speaker), input').forEach(x => { x.disabled = true; });
-    ui.mood(correct ? 'happy' : 'sad');
-    ui.say(G.line(correct ? 'right' : 'wrong', state.game.name));
+    const learnNow = firstMeet;
+    ui.mood(correct ? 'happy' : learnNow ? 'think' : 'sad');
+    ui.say(learnNow ? 'Kein Problem. Dann lernen wir es jetzt!' : G.line(correct ? 'right' : 'wrong', state.game.name));
 
     const spoken = (task.type === 'gap' || task.type === 'build') && card.sentence ? card.sentence : L.typeTarget(card);
     const foot = ui.foot;
     foot.innerHTML = '';
-    foot.className = 'feedback show ' + (correct ? 'good' : 'bad');
+    foot.className = 'feedback show ' + (correct ? 'good' : learnNow ? 'learn' : 'bad');
     const go = button('btn wide ' + (correct ? 'good' : 'primary'), 'Weiter', next);
     if (correct) {
       append(foot, el('p', 'verdict', '✓ Richtig!'));
       append(foot, el('p', 'solution-line', L.typeTarget(card) + ' = ' + card.de), speakerButton(spoken));
       // Wird ein ganzer Satz vorgelesen, etwas länger warten, damit er nicht abgeschnitten wird.
       run.timer = setTimeout(next, env.canSpeak() && spoken === card.sentence ? 2600 : 1200);
+    } else if (learnNow) {
+      const box = solution(card, spoken);
+      if (card.info) box.appendChild(el('p', 'hint', '💡 ' + card.info));
+      if (card.sentence && env.canSpeak()) {
+        box.appendChild(button('btn soft wide', '🔊 Satz hören', () => env.speak(card.sentence)));
+      }
+      append(foot, el('p', 'verdict', 'Dann lernen wir es jetzt:'), box);
     } else {
       append(foot, el('p', 'verdict', 'So ist es richtig:'), solution(card, spoken));
     }
@@ -511,6 +532,12 @@
       });
       panel.appendChild(ul);
       host.appendChild(panel);
+    }
+    // Lernplan: wie viel ist heute noch offen, und gleich weitermachen.
+    const more = env.more && env.more();
+    if (more) {
+      if (more.text) host.appendChild(el('p', 'banner plan-more', more.text));
+      if (more.label) host.appendChild(button('btn good wide', more.label, () => { stop(); more.start(); }));
     }
     host.appendChild(button('btn primary wide', 'Fertig', () => { stop(); env.onExit(); }));
     window.scrollTo(0, 0);

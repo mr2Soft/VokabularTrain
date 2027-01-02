@@ -13,7 +13,7 @@
   const DEFAULT_NAME = 'Hüpfi';
   const NAME_MAX = 20;
   const STARS = { training: 2, retry: 1, free: 1 };
-  const FREE_MAX = 20;  // Sterne pro Tag im freien Spiel
+  const FREE_MAX = 40;  // Sterne pro Tag im freien Spiel
   const DAY_BONUS = 10;
 
   // ---------- Entwicklung ----------

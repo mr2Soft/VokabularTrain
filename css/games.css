@@ -55,6 +55,16 @@
 .vg .vg-card.vg-done .vg-card-front { background:#dcfce7; border-color:#16a34a; animation:vg-match .6s ease; }
 .vg .vg-card.vg-no { animation:vg-shake .45s ease .3s; }
 
+/* Karten zuordnen: oben offen, unten verdeckt (gleiche Karten wie bei den Paaren). */
+.vg.vg-match .vg-say { -webkit-line-clamp:3; }
+.vg .vg-open-row, .vg .vg-hidden-row { min-height:0; display:grid; grid-template-rows:repeat(2,minmax(0,1fr)); gap:6px; }
+.vg .vg-open-row { flex:5; grid-template-columns:repeat(3,minmax(0,1fr)); }
+.vg .vg-hidden-row { flex:4; grid-template-columns:repeat(2,minmax(0,1fr)); border-top:3px dashed #ffffffcc; padding-top:6px; }
+.vg .vg-hidden-row .vg-card .vg-emoji { font-size:18px; }
+.vg .vg-open-row .vg-card.vg-no { animation-delay:0s; }
+.vg .vg-card.vg-hint .vg-card-front { border-color:#16a34a; background:#dcfce7; box-shadow:0 0 0 3px #16a34a inset; }
+.vg .vg-card.vg-hint { animation:vg-pulse .6s ease 3; }
+
 /* Monster */
 .vg .vg-arena { flex:1; min-height:0; position:relative; display:flex; flex-direction:column; align-items:center; }
 .vg .vg-hp { flex:none; width:80%; height:18px; background:#fff; border:2px solid #5b21b6; border-radius:9px; overflow:hidden; position:relative; }
